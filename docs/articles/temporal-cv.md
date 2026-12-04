@@ -23,8 +23,8 @@ into folds without regard for time, the training set routinely contains
 future observations. A model trained on data from January through
 December and tested on March has already seen April. The test error
 shrinks because the model has access to information that would not exist
-at prediction time. This is not a subtle statistical nuance; it is a
-data leak that invalidates the entire evaluation.
+at prediction time. This is a data leak that invalidates the entire
+evaluation.
 
 The mechanism is straightforward. Suppose we want to predict species
 abundance in July 2023. Under random 5-fold CV, the training set could
@@ -352,16 +352,15 @@ The gap between the last training observation and the first test
 observation is the embargo period. No future data leaks into the
 training set.
 
-The contiguous block structure is not just a convenience; it is a
-requirement. Consider the alternative: assigning random time points to
-folds while keeping folds “mostly” in order. A fold that tests on March
-2021 but includes two February 2021 observations in its test set and
-three March 2021 observations in the training set has a subtle leak. The
-autocorrelation between the March training and March test observations
-acts as a bridge. Contiguous blocks eliminate this by construction:
-every observation in the test fold is later than every observation in
-the training set. There is no ambiguity and no possibility of partial
-leakage.
+The folds have to be contiguous blocks of time. Consider the
+alternative: assigning random time points to folds while keeping folds
+“mostly” in order. A fold that tests on March 2021 but includes two
+February 2021 observations in its test set and three March 2021
+observations in the training set has a subtle leak. The autocorrelation
+between the March training and March test observations acts as a bridge.
+Contiguous blocks eliminate this by construction: every observation in
+the test fold is later than every observation in the training set. There
+is no ambiguity and no possibility of partial leakage.
 
 We can also use the convenience wrapper
 [`borg_temporal_cv()`](https://gillescolling.com/BORG/reference/borg_temporal_cv.md),
@@ -662,11 +661,11 @@ comparison
 #> =====================
 #> 
 #> Metric: rmse
-#> Random CV:  1.5293 (SD: 0.0089)
+#> Random CV:  1.5278 (SD: 0.0061)
 #> Blocked CV: 1.5137 (SD: 0.0000)
 #> 
-#> Inflation: 1.0% deflated***
-#> p-value: 0.0003762 (paired t-test, n=10 repeats)
+#> Inflation: 0.9% deflated***
+#> p-value: 4.35e-05 (paired t-test, n=10 repeats)
 #> 
 #> Random CV significantly deflates rmse estimates.
 ```
@@ -724,11 +723,11 @@ comp_ind
 #> =====================
 #> 
 #> Metric: rmse
-#> Random CV:  1.4535 (SD: 0.0027)
-#> Blocked CV: 1.4545 (SD: 0.0000)
+#> Random CV:  1.4551 (SD: 0.0034)
+#> Blocked CV: 1.4531 (SD: 0.0072)
 #> 
 #> Inflation: 0.1% deflated
-#> p-value: 0.2443 (paired t-test, n=10 repeats)
+#> p-value: 0.4822 (paired t-test, n=10 repeats)
 #> 
 #> Difference not statistically significant.
 ```
@@ -916,11 +915,11 @@ The practical workflow is:
     retrain on more recent data or investigate which features changed
     and why.
 
-Concept drift detection does not replace temporal CV; it extends it.
-Temporal CV tells you how well the model predicts the next time window
-given the current training data. Drift detection tells you whether the
-next time window is similar enough to the training data for those
-predictions to be trustworthy.
+Concept drift detection is used alongside temporal CV. Temporal CV tells
+you how well the model predicts the next time window given the current
+training data. Drift detection tells you whether the next time window is
+similar enough to the training data for those predictions to be
+trustworthy.
 
 ## Practical guidance
 
@@ -1020,8 +1019,7 @@ for most journals.
 
 ### When NOT to use temporal CV
 
-Temporal CV is not always the right choice, even when the data has
-timestamps.
+Random CV can be appropriate even when the data has timestamps.
 
 **Interpolation tasks.** If the goal is to fill gaps in a time series
 (e.g., imputing missing sensor readings between known values), random CV

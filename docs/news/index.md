@@ -1,9 +1,17 @@
 # Changelog
 
-## BORG 0.3.2 (development)
+## BORG 0.3.2
 
 ### Correctness fixes
 
+- `borg_to_mlr3(cv_obj = )` failed with “Provide either cv_obj or both
+  data and folds” because it read `cv_obj$data`, which `borg_cv` objects
+  never stored.
+  [`borg_cv()`](https://gillescolling.com/BORG/reference/borg_cv.md) and
+  [`borg_disc_cv()`](https://gillescolling.com/BORG/reference/borg_disc_cv.md)
+  now store the number of rows `n` (as
+  [`borg_spatial_loo()`](https://gillescolling.com/BORG/reference/borg_spatial_loo.md)
+  already did), and the converter uses it.
 - [`borg_inspect()`](https://gillescolling.com/BORG/reference/borg_inspect.md)
   now detects preprocessing leakage in base
   [`scale()`](https://rdrr.io/r/base/scale.html) output: a matrix

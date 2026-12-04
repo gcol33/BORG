@@ -44,14 +44,21 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../articles/quickstart.html">Get Started</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/BORG.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/quickstart.html">Quick Start</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Deep dives</h6></li>
     <li><a class="dropdown-item" href="../articles/risk-taxonomy.html">Risk Taxonomy</a></li>
     <li><a class="dropdown-item" href="../articles/frameworks.html">Framework Integration</a></li>
+    <li><a class="dropdown-item" href="../articles/aoa-extrapolation.html">Area of Applicability and Extrapolation Detection</a></li>
+    <li><a class="dropdown-item" href="../articles/diagnostics.html">Post-Fit Diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-selection.html">Feature Selection with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/model-comparison.html">Model Comparison with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial-cv.html">Spatial Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/temporal-cv.html">Temporal Cross-Validation</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -60,6 +67,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-lightswitch" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Light switch"><span class="fa fa-sun"></span></button>
   <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-lightswitch">
@@ -68,7 +76,6 @@
     <li><button class="dropdown-item" data-bs-theme-value="auto"><span class="fa fa-adjust"></span> Auto</button></li>
   </ul>
 </li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
       </ul>
 </div>
 
@@ -86,7 +93,7 @@
                         <h4 data-toc-skip class="author">Gilles
 Colling</h4>
             
-            <h4 data-toc-skip class="date">2026-10-23</h4>
+            <h4 data-toc-skip class="date">2026-12-04</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gcol33/BORG/blob/HEAD/vignettes/risk-taxonomy.Rmd" class="external-link"><code>vignettes/risk-taxonomy.Rmd</code></a></small>
       <div class="d-none name"><code>risk-taxonomy.Rmd</code></div>
@@ -176,7 +183,7 @@ plausible-looking inflation.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    60 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     50 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -225,7 +232,7 @@ for numeric data).</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    5 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     5 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -346,7 +353,7 @@ numeric feature with target on training data.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    70 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     30 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -528,7 +535,7 @@ threshold.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    70 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     30 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 <p><strong>Action</strong>: Review whether the feature should be
@@ -573,7 +580,7 @@ point to nearest training point. Flag if &lt; 1% of spatial spread.</p>
 <span><span class="co">#&gt;   Soft inflations:  1</span></span>
 <span><span class="co">#&gt;   Train indices:    70 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     30 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- SOFT INFLATIONS (warnings) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -668,7 +675,7 @@ alone.</p>
 <span><span class="co">#&gt;   Soft inflations:  1</span></span>
 <span><span class="co">#&gt;   Train indices:    140 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     60 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:07:18</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:58:09</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- SOFT INFLATIONS (warnings) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -1067,7 +1074,7 @@ remaining soft risk.</p>
 <h3 id="see-also">See Also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h3>
 <ul>
-<li><p><code><a href="../articles/quickstart.html">vignette("quickstart")</a></code> - Basic usage</p></li>
+<li><p><code><a href="../articles/BORG.html">vignette("BORG")</a></code> - Basic usage</p></li>
 <li><p><code><a href="../articles/frameworks.html">vignette("frameworks")</a></code> - Framework
 integration</p></li>
 </ul>

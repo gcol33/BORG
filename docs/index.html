@@ -48,14 +48,21 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="articles/quickstart.html">Get Started</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/BORG.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/quickstart.html">Quick Start</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Deep dives</h6></li>
     <li><a class="dropdown-item" href="articles/risk-taxonomy.html">Risk Taxonomy</a></li>
     <li><a class="dropdown-item" href="articles/frameworks.html">Framework Integration</a></li>
+    <li><a class="dropdown-item" href="articles/aoa-extrapolation.html">Area of Applicability and Extrapolation Detection</a></li>
+    <li><a class="dropdown-item" href="articles/diagnostics.html">Post-Fit Diagnostics</a></li>
+    <li><a class="dropdown-item" href="articles/feature-selection.html">Feature Selection with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="articles/model-comparison.html">Model Comparison with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="articles/spatial-cv.html">Spatial Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="articles/temporal-cv.html">Temporal Cross-Validation</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -64,6 +71,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-lightswitch" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Light switch"><span class="fa fa-sun"></span></button>
   <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-lightswitch">
@@ -72,7 +80,6 @@
     <li><button class="dropdown-item" data-bs-theme-value="auto"><span class="fa fa-adjust"></span> Auto</button></li>
   </ul>
 </li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
       </ul>
 </div>
 
@@ -83,11 +90,11 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="borg">BORG<a class="anchor" aria-label="anchor" href="#borg"></a>
 </h1></div>
-<p><em>cross-validation for data that isn’t independent</em></p>
+<p><em>cross-validation for spatial, temporal and grouped data</em></p>
 <!-- badges: start -->
 
 <p>BORG (Bounded Outcome Risk Guard) checks how a model is evaluated on spatial, temporal and grouped data: it tests whether observations depend on each other, builds cross-validation folds that keep dependent observations apart, and checks train/test splits for leakage, such as preprocessing fitted on the test rows.</p>
-<p>Dependence is tested from the columns that carry structure: Moran’s I on the coordinates for spatial autocorrelation, the autocorrelation function and the Ljung-Box test on a time column, and the intraclass correlation for groups. The result is a diagnosis with a severity and a recommended fold scheme, and the folds are built from that scheme. When dependence is found, random k-fold cross-validation is switched off unless you request it, and the override is recorded in the result. You can then use the folds directly or compare them with random folds before deciding which estimate to report.</p>
+<p>Dependence is tested on the response from the columns that carry structure: Moran’s I over the coordinates for spatial autocorrelation, the autocorrelation function and the Ljung-Box test along the time column, and the intraclass correlation coefficient within groups. The result is a diagnosis with a severity and a recommended fold scheme, and the folds are built from that scheme. When dependence is found, random k-fold cross-validation is switched off unless you request it, and the override is recorded in the result. You can then use the folds directly or compare them with random folds before deciding which estimate to report.</p>
 <p>BORG supports:</p>
 <ul>
 <li>
@@ -234,7 +241,7 @@
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    100 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     50 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 01:28:36</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-10-30 16:42:36</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -265,7 +272,7 @@
 <div class="section level2">
 <h2 id="documentation">Documentation<a class="anchor" aria-label="anchor" href="#documentation"></a>
 </h2>
-<p>Start with <a href="https://gillescolling.com/BORG/articles/quickstart.html">Quick Start</a>: simulated data with known dependence, from the diagnosis to folds, leakage checks and the comparison of random and blocked cross-validation.</p>
+<p>Start with <a href="https://gillescolling.com/BORG/articles/BORG.html">Quick Start</a>: simulated data with known dependence, from the diagnosis to folds, leakage checks and the comparison of random and blocked cross-validation.</p>
 <ul>
 <li>
 <a href="https://gillescolling.com/BORG/articles/spatial-cv.html">Spatial Cross-Validation</a>: spatial blocks, block size optimization, environmental blocking, buffered folds and KNNDM.</li>
@@ -376,6 +383,8 @@ Evaluation_. doi:10.32614/CRAN.package.BORG
 <h2 data-toc-skip>Dev status</h2>
 <ul class="list-unstyled">
 <li><a href="https://CRAN.R-project.org/package=BORG" class="external-link"><img src="https://www.r-pkg.org/badges/version/BORG" alt="CRAN status"></a></li>
+<li><a href="https://cran.r-project.org/package=BORG" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/grand-total/BORG" alt="CRAN downloads"></a></li>
+<li><a href="https://cran.r-project.org/package=BORG" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/BORG" alt="Monthly downloads"></a></li>
 <li><a href="https://github.com/gcol33/BORG/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/gcol33/BORG/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a></li>
 <li><a href="https://app.codecov.io/gh/gcol33/BORG" class="external-link"><img src="https://codecov.io/gh/gcol33/BORG/graph/badge.svg" alt="Codecov test coverage"></a></li>
 <li><a href="https://opensource.org/licenses/MIT" class="external-link"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a></li>

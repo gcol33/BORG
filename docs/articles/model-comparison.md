@@ -26,13 +26,13 @@ effectively than a simple one. The result is that metric inflation
 varies by model complexity, which means random CV can reverse the
 ranking of candidate models compared to honest, spatially blocked CV.
 
-This is not a theoretical concern. Roberts et al. (2017) demonstrated
-inflation exceeding 50% in realistic species distribution modelling
-scenarios. Wadoux et al. (2021) showed that model selection based on
-random CV favours overly complex models that perform poorly at genuinely
-new locations. The mechanism is straightforward: a model that memorises
-local spatial patterns scores well when tested on nearby points but
-fails when extrapolating to unseen regions.
+Roberts et al. (2017) demonstrated inflation exceeding 50% in realistic
+species distribution modelling scenarios. Wadoux et al. (2021) showed
+that model selection based on random CV favours overly complex models
+that perform poorly at genuinely new locations. The mechanism is
+straightforward: a model that memorises local spatial patterns scores
+well when tested on nearby points but fails when extrapolating to unseen
+regions.
 
 The practical consequence for model selection is subtle but important.
 If random CV inflates all models by the same amount, the ranking stays
@@ -151,11 +151,11 @@ comp_rmse
 #> =====================
 #> 
 #> Metric: rmse
-#> Random CV:  0.2149 (SD: 0.0002)
-#> Blocked CV: 0.2871 (SD: 0.0000)
+#> Random CV:  0.2144 (SD: 0.0009)
+#> Blocked CV: 0.2869 (SD: 0.0022)
 #> 
-#> Inflation: 25.1% deflated***
-#> p-value: 3.512e-24 (paired t-test, n=10 repeats)
+#> Inflation: 25.3% deflated***
+#> p-value: 1.026e-14 (paired t-test, n=10 repeats)
 #> 
 #> Random CV significantly deflates rmse estimates.
 ```
@@ -185,11 +185,11 @@ comp_rsq
 #> =====================
 #> 
 #> Metric: rsq
-#> Random CV:  0.4939 (SD: 0.0004)
-#> Blocked CV: -5.8177 (SD: 0.0000)
+#> Random CV:  0.4976 (SD: 0.0052)
+#> Blocked CV: -5.4218 (SD: 0.7304)
 #> 
-#> Inflation: 108.5% inflated***
-#> p-value: 5.44e-39 (paired t-test, n=10 repeats)
+#> Inflation: 109.2% inflated***
+#> p-value: 1.04e-09 (paired t-test, n=10 repeats)
 #> 
 #> Random CV significantly inflates rsq estimates.
 ```
@@ -349,9 +349,9 @@ rank_random
 #>   Metric: RMSE
 #> 
 #>   model metric      mean         sd       min       max rank
-#>    full   rmse 0.2134275 0.03453343 0.1948198 0.2750766    1
-#>  medium   rmse 0.2386831 0.02362913 0.2240258 0.2804976    2
-#>  simple   rmse 0.2445702 0.02140171 0.2228788 0.2802394    3
+#>    full   rmse 0.2150885 0.01463159 0.1945965 0.2305765    1
+#>  medium   rmse 0.2394446 0.01387599 0.2165039 0.2496343    2
+#>  simple   rmse 0.2448944 0.01750300 0.2166618 0.2576433    3
 ```
 
 When the inflation is differential, rankings can reverse. A complex
@@ -382,8 +382,8 @@ locations.
 
 The comparison between random and blocked rankings is itself
 informative. If both strategies produce the same ranking, the relative
-ordering of models is robust to the choice of CV strategy even if the
-absolute metrics differ. If the rankings diverge, the models that
+ordering of models is insensitive to the choice of CV strategy even if
+the absolute metrics differ. If the rankings diverge, the models that
 benefit most from random CV are the ones most likely to disappoint at
 new locations. We can formalise this by computing the rank correlation
 (Kendall’s tau or Spearman’s rho) between the two rankings. A rank
@@ -645,9 +645,9 @@ fold_perf <- borg_fold_performance(
 fold_perf
 #>   fold metric     value n_train n_test centroid_x centroid_y
 #> 1    1   rmse 0.4433921     372    128  0.2318892  0.7514205
-#> 2    2   rmse 0.2170788     385    115  0.2264822  0.2185771
-#> 3    3   rmse 0.1764341     410     90  0.7530303  0.4752525
-#> 4    4   rmse 0.2564939     416     84  0.7694805  0.8495671
+#> 2    2   rmse 0.1764341     410     90  0.7530303  0.4752525
+#> 3    3   rmse 0.2564939     416     84  0.7694805  0.8495671
+#> 4    4   rmse 0.2170788     385    115  0.2264822  0.2185771
 #> 5    5   rmse 0.3419004     417     83  0.7530120  0.1347207
 ```
 
@@ -759,9 +759,9 @@ comp2 <- borg_compare_cv(
   verbose = FALSE
 )
 cat("Inflation:", round(abs(comp2$inflation$estimate) * 100, 1), "%\n")
-#> Inflation: 100.9 %
+#> Inflation: 100.7 %
 cat("P-value:", format(comp2$p_value, digits = 3), "\n")
-#> P-value: 8.58e-34
+#> P-value: 7.68e-08
 ```
 
 With autocorrelation at 0.7, the inflation should be substantial,
@@ -874,11 +874,11 @@ fold2 <- borg_fold_performance(
 )
 fold2
 #>   fold metric     value n_train n_test centroid_x centroid_y
-#> 1    1   rmse 0.3979743     315     85  0.2074303  0.2074303
-#> 2    2   rmse 0.3979743     315     85  0.7925697  0.2074303
-#> 3    3   rmse 0.3979743     315     85  0.7925697  0.7925697
+#> 1    1   rmse 0.3979743     315     85  0.7925697  0.2074303
+#> 2    2   rmse 0.3979743     315     85  0.7925697  0.7925697
+#> 3    3   rmse 0.1167029     340     60  0.5000000  0.5000000
 #> 4    4   rmse 0.3979743     315     85  0.2074303  0.7925697
-#> 5    5   rmse 0.1167029     340     60  0.5000000  0.5000000
+#> 5    5   rmse 0.3979743     315     85  0.2074303  0.2074303
 ```
 
 The full pipeline produces five pieces of evidence:

@@ -28,24 +28,31 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/quickstart.html">Get Started</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/BORG.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/quickstart.html">Quick Start</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Deep dives</h6></li>
     <li><a class="dropdown-item" href="../articles/risk-taxonomy.html">Risk Taxonomy</a></li>
     <li><a class="dropdown-item" href="../articles/frameworks.html">Framework Integration</a></li>
+    <li><a class="dropdown-item" href="../articles/aoa-extrapolation.html">Area of Applicability and Extrapolation Detection</a></li>
+    <li><a class="dropdown-item" href="../articles/diagnostics.html">Post-Fit Diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-selection.html">Feature Selection with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/model-comparison.html">Model Comparison with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial-cv.html">Spatial Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/temporal-cv.html">Temporal Cross-Validation</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-lightswitch" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Light switch"><span class="fa fa-sun"></span></button>
   <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-lightswitch"><li><button class="dropdown-item" data-bs-theme-value="light"><span class="fa fa-sun"></span> Light</button></li>
     <li><button class="dropdown-item" data-bs-theme-value="dark"><span class="fa fa-moon"></span> Dark</button></li>
     <li><button class="dropdown-item" data-bs-theme-value="auto"><span class="fa fa-adjust"></span> Auto</button></li>
   </ul></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
       </ul></div>
 
 
@@ -59,10 +66,12 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.3.2" id="borg-032-development">BORG 0.3.2 (development)<a class="anchor" aria-label="anchor" href="#borg-032-development"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.2" id="borg-032">BORG 0.3.2<a class="anchor" aria-label="anchor" href="#borg-032"></a></h2>
 <div class="section level3">
 <h3 id="correctness-fixes-0-3-2">Correctness fixes<a class="anchor" aria-label="anchor" href="#correctness-fixes-0-3-2"></a></h3>
 <ul><li>
+<code>borg_to_mlr3(cv_obj = )</code> failed with “Provide either cv_obj or both data and folds” because it read <code>cv_obj$data</code>, which <code>borg_cv</code> objects never stored. <code><a href="../reference/borg_cv.html">borg_cv()</a></code> and <code><a href="../reference/borg_disc_cv.html">borg_disc_cv()</a></code> now store the number of rows <code>n</code> (as <code><a href="../reference/borg_spatial_loo.html">borg_spatial_loo()</a></code> already did), and the converter uses it.</li>
+<li>
 <code><a href="../reference/borg_inspect.html">borg_inspect()</a></code> now detects preprocessing leakage in base <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> output: a matrix carrying the <code>"scaled:center"</code>/<code>"scaled:scale"</code> attributes, or a data frame whose columns were replaced by <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> output. The stored centre and scale are compared with the training-row statistics, recovered from the scaled values themselves or from <code>data</code>. Standardising on all rows before the split is reported as a hard violation; standardising on the training rows only is not. <code><a href="../reference/borg_assimilate.html">borg_assimilate()</a></code> re-standardises such a matrix from its unscaled values.</li>
 <li>
 <code>borg_cv(strategy = "group_fold")</code> now assigns groups to folds by their label rather than by position. Numeric group identifiers whose values were not <code>1:n_groups</code> (e.g. site codes) previously produced empty test folds and full-data training sets.</li>

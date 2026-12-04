@@ -31,16 +31,15 @@ performance when data are spatially autocorrelated, because nearby
 points that share information end up in both training and test sets.
 Meyer and Pebesma (2021) addressed a complementary problem: even with
 spatially blocked CV, the reported accuracy applies only within the
-environmental space covered by training data. Blocked CV does not solve
-everything. They formalized the concept of an *area of applicability*
-(AOA), the region in feature space where a model can make reliable
-predictions because training data covers that region sufficiently. Their
-dissimilarity index (DI) measures how far each prediction point is from
-the nearest training observation in a scaled, weighted feature space.
-Points with DI above a threshold derived from the training data’s own
-internal distances fall outside the AOA. Predictions at those points
-should be excluded from downstream analysis or at least flagged as
-unreliable.
+environmental space covered by training data. They formalized the
+concept of an *area of applicability* (AOA), the region in feature space
+where a model can make reliable predictions because training data covers
+that region sufficiently. Their dissimilarity index (DI) measures how
+far each prediction point is from the nearest training observation in a
+scaled, weighted feature space. Points with DI above a threshold derived
+from the training data’s own internal distances fall outside the AOA.
+Predictions at those points should be excluded from downstream analysis
+or at least flagged as unreliable.
 
 BORG implements the full Meyer and Pebesma framework, plus additional
 tools for extrapolation detection (univariate range checks and
@@ -306,9 +305,8 @@ them.
 
 While the AOA uses a weighted nearest-neighbour distance,
 [`borg_extrapolation()`](https://gillescolling.com/BORG/reference/borg_extrapolation.md)
-takes a different approach: it checks whether each prediction point
-falls outside the training data’s environmental envelope. The check
-works at two levels.
+checks whether each prediction point falls outside the training data’s
+environmental envelope. The check works at two levels.
 
 The **univariate** check tests whether each predictor value at the
 prediction point falls outside the observed range in the training data.
@@ -596,11 +594,10 @@ While
 [`borg_prediction_map()`](https://gillescolling.com/BORG/reference/borg_prediction_map.md)
 only produces predictions for points when they appear in a test fold,
 [`borg_stability_map()`](https://gillescolling.com/BORG/reference/borg_stability_map.md)
-takes a different approach: it refits the model on each fold’s training
-set and predicts *all* locations (not just the test set). This gives
-every location a prediction from every fold, enabling a finer-grained
-view of how sensitive the predictions are to the composition of the
-training data.
+refits the model on each fold’s training set and predicts *all*
+locations (not just the test set). This gives every location a
+prediction from every fold, enabling a finer-grained view of how
+sensitive the predictions are to the composition of the training data.
 
 ``` r
 

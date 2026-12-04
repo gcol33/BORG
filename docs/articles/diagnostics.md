@@ -439,11 +439,11 @@ comp
 #> =====================
 #> 
 #> Metric: rmse
-#> Random CV:  1.4944 (SD: 0.0003)
-#> Blocked CV: 1.7629 (SD: 0.0000)
+#> Random CV:  1.5119 (SD: 0.0126)
+#> Blocked CV: 1.7741 (SD: 0.0236)
 #> 
-#> Inflation: 15.2% deflated***
-#> p-value: 3.016e-28 (paired t-test, n=10 repeats)
+#> Inflation: 14.8% deflated***
+#> p-value: 3.057e-10 (paired t-test, n=10 repeats)
 #> 
 #> Random CV significantly deflates rmse estimates.
 ```
@@ -865,11 +865,11 @@ fold_perf <- borg_fold_performance(
 )
 fold_perf
 #>   fold metric    value n_train n_test centroid_x centroid_y
-#> 1    1   rmse 1.758274     233     67  0.2054434  0.2133450
-#> 2    2   rmse 1.079524     235     65  0.8027149  0.7990950
-#> 3    3   rmse 2.373717     236     64  0.2141544  0.7830882
-#> 4    4   rmse 2.473239     244     56  0.8056723  0.1922269
-#> 5    5   rmse 1.129883     252     48  0.5343137  0.5036765
+#> 1    1   rmse 2.373717     236     64  0.2141544  0.7830882
+#> 2    2   rmse 1.758274     233     67  0.2054434  0.2133450
+#> 3    3   rmse 2.473239     244     56  0.8056723  0.1922269
+#> 4    4   rmse 1.129883     252     48  0.5343137  0.5036765
+#> 5    5   rmse 1.079524     235     65  0.8027149  0.7990950
 ```
 
 The result is a data frame with one row per fold, showing the metric
@@ -998,9 +998,10 @@ blocked CV.
 **Treating calibration as optional.** Calibration errors compound
 through downstream decisions. If a species distribution model reports
 90% habitat suitability at a location and the true value is 60%,
-conservation resources get allocated to the wrong areas. The question is
-not whether the model predicts well on average, but whether you can
-trust what the model says about its own confidence at any given point.
+conservation resources get allocated to the wrong areas. Calibration
+checks whether you can trust what the model says about its own
+confidence at any given point, which good average accuracy does not
+guarantee.
 
 **Over-blocking.** Aggressive blocking (many large blocks) reduces the
 effective sample size and can make the model appear worse than it truly

@@ -1,7 +1,9 @@
 # mlr3 Resampling for BORG Cross-Validation
 
-Creates a native `mlr3::Resampling` object from BORG cross-validation
-folds, enabling direct use with mlr3 benchmarking infrastructure.
+Creates a native
+[`mlr3::Resampling`](https://mlr3.mlr-org.com/reference/Resampling.html)
+object from BORG cross-validation folds, enabling direct use with mlr3
+benchmarking infrastructure.
 
 ## Usage
 
@@ -30,8 +32,12 @@ borg_to_mlr3(data = NULL, folds = NULL, cv_obj = NULL, id = "borg")
 
 ## Value
 
-An `mlr3::Resampling` R6 object that can be used directly with
-`mlr3::resample()`, `mlr3::benchmark()`, and other mlr3 infrastructure.
+An
+[`mlr3::Resampling`](https://mlr3.mlr-org.com/reference/Resampling.html)
+R6 object that can be used directly with
+[`mlr3::resample()`](https://mlr3.mlr-org.com/reference/resample.html),
+[`mlr3::benchmark()`](https://mlr3.mlr-org.com/reference/benchmark.html),
+and other mlr3 infrastructure.
 
 ## Details
 

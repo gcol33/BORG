@@ -42,9 +42,9 @@
 <polyline class='preserve-color' points='240.75,324.02 240.75,42.79 ' style='stroke-width: 0.64; stroke: #DFD7CA; stroke-linecap: butt;' />
 <polyline class='preserve-color' points='328.53,324.02 328.53,42.79 ' style='stroke-width: 0.64; stroke: #DFD7CA; stroke-linecap: butt;' />
 <polyline class='preserve-color' points='416.32,324.02 416.32,42.79 ' style='stroke-width: 0.64; stroke: #DFD7CA; stroke-linecap: butt;' />
-<rect x='65.17' y='69.16' width='248.19' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
-<rect x='65.17' y='157.04' width='252.00' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
-<rect x='65.17' y='244.92' width='260.51' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
+<rect class='preserve-color' x='65.17' y='69.16' width='248.19' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
+<rect class='preserve-color' x='65.17' y='157.04' width='252.00' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
+<rect class='preserve-color' x='65.17' y='244.92' width='260.51' height='52.73' style='stroke-width: 1.07; stroke: none; stroke-linecap: butt; stroke-linejoin: miter; fill: #2C3E50; fill-opacity: 0.80;' />
 <polyline class='preserve-color' points='445.15,104.31 445.15,86.73 ' style='stroke-width: 1.07; stroke: #666666; stroke-linecap: butt;' />
 <polyline class='preserve-color' points='445.15,95.52 181.58,95.52 ' style='stroke-width: 1.07; stroke: #666666; stroke-linecap: butt;' />
 <polyline class='preserve-color' points='181.58,104.31 181.58,86.73 ' style='stroke-width: 1.07; stroke: #666666; stroke-linecap: butt;' />

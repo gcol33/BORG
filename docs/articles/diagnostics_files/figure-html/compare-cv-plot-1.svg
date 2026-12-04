@@ -42,21 +42,22 @@
   </clipPath>
 </defs>
 <g clip-path='url(#cpNTkuMDR8NDczLjc2fDU5LjA0fDI1MC41Ng==)'>
-<polygon points='93.60,66.13 247.20,66.13 247.20,66.13 93.60,66.13 ' style='stroke-width: 0.75; stroke: none; fill: #E8B4B8;' />
-<line x1='93.60' y1='66.13' x2='247.20' y2='66.13' style='stroke-width: 2.25; stroke-linecap: butt;' />
-<line x1='170.40' y1='66.13' x2='170.40' y2='66.13' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
-<line x1='170.40' y1='66.13' x2='170.40' y2='66.13' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
-<line x1='132.00' y1='66.13' x2='208.80' y2='66.13' style='stroke-width: 0.75;' />
-<line x1='132.00' y1='66.13' x2='208.80' y2='66.13' style='stroke-width: 0.75;' />
-<polygon points='93.60,66.13 247.20,66.13 247.20,66.13 93.60,66.13 ' style='stroke-width: 0.75;' />
-<polygon points='285.60,242.87 439.20,242.87 439.20,242.87 285.60,242.87 ' style='stroke-width: 0.75; stroke: none; fill: #A8D5BA;' />
-<line x1='285.60' y1='242.87' x2='439.20' y2='242.87' style='stroke-width: 2.25; stroke-linecap: butt;' />
-<line x1='362.40' y1='242.87' x2='362.40' y2='242.87' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
-<line x1='362.40' y1='242.87' x2='362.40' y2='242.87' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
-<line x1='324.00' y1='242.87' x2='400.80' y2='242.87' style='stroke-width: 0.75;' />
-<line x1='324.00' y1='242.87' x2='400.80' y2='242.87' style='stroke-width: 0.75;' />
-<polygon points='285.60,242.87 439.20,242.87 439.20,242.87 285.60,242.87 ' style='stroke-width: 0.75;' />
-<circle cx='362.40' cy='243.47' r='2.70' style='stroke-width: 0.75;' />
+<polygon points='93.60,96.64 247.20,96.64 247.20,96.64 93.60,96.64 ' style='stroke-width: 0.75; stroke: none; fill: #E8B4B8;' />
+<line class='preserve-color' x1='93.60' y1='96.64' x2='247.20' y2='96.64' style='stroke-width: 2.25; stroke-linecap: butt;' />
+<line class='preserve-color' x1='170.40' y1='96.64' x2='170.40' y2='96.64' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
+<line class='preserve-color' x1='170.40' y1='96.64' x2='170.40' y2='96.64' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
+<line class='preserve-color' x1='132.00' y1='96.64' x2='208.80' y2='96.64' style='stroke-width: 0.75;' />
+<line class='preserve-color' x1='132.00' y1='96.64' x2='208.80' y2='96.64' style='stroke-width: 0.75;' />
+<polygon class='preserve-color' points='93.60,96.64 247.20,96.64 247.20,96.64 93.60,96.64 ' style='stroke-width: 0.75;' />
+<circle cx='170.40' cy='66.13' r='2.70' style='stroke-width: 0.75;' />
+<circle cx='170.40' cy='66.13' r='2.70' style='stroke-width: 0.75;' />
+<polygon points='285.60,238.60 439.20,238.60 439.20,229.62 285.60,229.62 ' style='stroke-width: 0.75; stroke: none; fill: #A8D5BA;' />
+<line class='preserve-color' x1='285.60' y1='233.90' x2='439.20' y2='233.90' style='stroke-width: 2.25; stroke-linecap: butt;' />
+<line x1='362.40' y1='243.47' x2='362.40' y2='238.60' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
+<line x1='362.40' y1='219.55' x2='362.40' y2='229.62' style='stroke-width: 0.75; stroke-dasharray: 4.00,4.00;' />
+<line x1='324.00' y1='243.47' x2='400.80' y2='243.47' style='stroke-width: 0.75;' />
+<line x1='324.00' y1='219.55' x2='400.80' y2='219.55' style='stroke-width: 0.75;' />
+<polygon class='preserve-color' points='285.60,238.60 439.20,238.60 439.20,229.62 285.60,229.62 ' style='stroke-width: 0.75;' />
 </g>
 <g clip-path='url(#cpMC4wMHw1MDQuMDB8MC4wMHwzMjQuMDA=)'>
 <line x1='170.40' y1='250.56' x2='362.40' y2='250.56' style='stroke-width: 0.75;' />
@@ -64,27 +65,29 @@
 <line x1='362.40' y1='250.56' x2='362.40' y2='257.76' style='stroke-width: 0.75;' />
 <text x='170.40' y='276.48' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>Blocked CV</text>
 <text x='362.40' y='276.48' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>Random CV</text>
-<line x1='59.04' y1='239.23' x2='59.04' y2='74.64' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='239.23' x2='51.84' y2='239.23' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='206.31' x2='51.84' y2='206.31' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='173.39' x2='51.84' y2='173.39' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='140.48' x2='51.84' y2='140.48' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='107.56' x2='51.84' y2='107.56' style='stroke-width: 0.75;' />
-<line x1='59.04' y1='74.64' x2='51.84' y2='74.64' style='stroke-width: 0.75;' />
-<text transform='translate(41.76,239.23) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.50</text>
-<text transform='translate(41.76,173.39) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.60</text>
-<text transform='translate(41.76,107.56) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.70</text>
+<line x1='59.04' y1='239.95' x2='59.04' y2='76.44' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='239.95' x2='51.84' y2='239.95' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='212.69' x2='51.84' y2='212.69' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='185.44' x2='51.84' y2='185.44' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='158.19' x2='51.84' y2='158.19' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='130.94' x2='51.84' y2='130.94' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='103.69' x2='51.84' y2='103.69' style='stroke-width: 0.75;' />
+<line x1='59.04' y1='76.44' x2='51.84' y2='76.44' style='stroke-width: 0.75;' />
+<text transform='translate(41.76,239.95) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.50</text>
+<text transform='translate(41.76,185.44) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.60</text>
+<text transform='translate(41.76,130.94) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.70</text>
+<text transform='translate(41.76,76.44) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>1.80</text>
 <text x='266.40' y='34.67' text-anchor='middle' style='font-size: 1.44em; font-weight: bold; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>Random vs Blocked Cross-Validation</text>
 <text x='266.40' y='305.28' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>cv_type</text>
 <text transform='translate(12.96,154.80) rotate(-90)' text-anchor='middle' style='font-size: 1.2em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>RMSE</text>
 <polygon points='59.04,250.56 473.76,250.56 473.76,59.04 59.04,59.04 ' style='stroke-width: 0.75;' />
 </g>
 <g clip-path='url(#cpNTkuMDR8NDczLjc2fDU5LjA0fDI1MC41Ng==)'>
-<line x1='170.40' y1='8.10' x2='362.40' y2='8.10' style='stroke-width: 0.75;' />
-<text x='266.40' y='-5.90' text-anchor='middle' style='font-size: 1.8em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>***</text>
+<line x1='170.40' y1='16.57' x2='362.40' y2='16.57' style='stroke-width: 0.75;' />
+<text x='266.40' y='6.11' text-anchor='middle' style='font-size: 1.8em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>***</text>
 </g>
 <g clip-path='url(#cpMC4wMHw1MDQuMDB8MC4wMHwzMjQuMDA=)'>
-<text x='266.40' y='305.28' text-anchor='middle' style='font-size: 1.08em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>Inflation: 15.2%</text>
+<text x='266.40' y='305.28' text-anchor='middle' style='font-size: 1.08em; font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;'>Inflation: 14.8%</text>
 </g>
 <g clip-path='url(#cpNTkuMDR8NDczLjc2fDU5LjA0fDI1MC41Ng==)'>
 </g>

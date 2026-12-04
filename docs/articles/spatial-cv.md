@@ -266,8 +266,8 @@ cv_explicit
 #> Strategy:    spatial_block
 #> Folds:       5
 #> Total obs:   300
-#> Train sizes: 239 - 243 (mean: 240)
-#> Test sizes:  57 - 61 (mean: 60)
+#> Train sizes: 238 - 244 (mean: 240)
+#> Test sizes:  56 - 62 (mean: 60)
 ```
 
 Setting `block_size` manually gives you direct control over the spatial
@@ -296,7 +296,7 @@ cv_buffered <- borg_cv(
 # Check how many training points remain per fold
 train_sizes <- vapply(cv_buffered$folds, function(f) length(f$train), integer(1))
 cat("Train sizes with buffer:", paste(train_sizes, collapse = ", "), "\n")
-#> Train sizes with buffer: 216, 218, 218, 228, 215
+#> Train sizes with buffer: 218, 216, 228, 215, 218
 ```
 
 Buffering within spatial blocks gives you a middle ground between
@@ -305,11 +305,11 @@ boundaries) and leave-disc-out (which can exclude too much data).
 
 ## Block size optimization
 
-Block size is not arbitrary. Too small, and nearby autocorrelated points
-end up in different folds, reintroducing the very leakage you are trying
-to prevent. Too large, and you waste data by creating folds with very
-few test observations. The right size depends on the autocorrelation
-range.
+Block size can be wrong in either direction. Too small, and nearby
+autocorrelated points end up in different folds, reintroducing the very
+leakage you are trying to prevent. Too large, and you waste data by
+creating folds with very few test observations. The right size depends
+on the autocorrelation range.
 
 [`borg_block_size()`](https://gillescolling.com/BORG/reference/borg_block_size.md)
 tests a range of candidate block sizes and selects the one that
@@ -379,7 +379,7 @@ opt_resid <- borg_block_size(
 )
 
 opt_resid$optimal
-#> [1] 0.4007399
+#> [1] 0.4338266
 ```
 
 Using the residual-based approach can give a tighter range estimate
@@ -422,8 +422,8 @@ cv_env
 #> Strategy:    environmental_block
 #> Folds:       5
 #> Total obs:   300
-#> Train sizes: 239 - 241 (mean: 240)
-#> Test sizes:  59 - 61 (mean: 60)
+#> Train sizes: 226 - 253 (mean: 240)
+#> Test sizes:  47 - 74 (mean: 60)
 ```
 
 Environmental blocking is the right choice when the prediction domain
@@ -446,10 +446,10 @@ within the same climate envelope.
 ### Leave-disc-out (buffered spatial CV)
 
 [`borg_disc_cv()`](https://gillescolling.com/BORG/reference/borg_disc_cv.md)
-takes a different approach. It first creates spatial folds via k-means
-blocking, then removes all training points within a radius of any test
-point. These excluded points form a buffer zone that eliminates spatial
-autocorrelation leakage more aggressively than standard blocking.
+first creates spatial folds via k-means blocking, then removes all
+training points within a radius of any test point. These excluded points
+form a buffer zone that eliminates spatial autocorrelation leakage more
+aggressively than standard blocking.
 
 ``` r
 
@@ -701,13 +701,13 @@ captured by geographic blocking alone.
 
 As a post-hoc check, the geodist diagnostic is most useful after
 selecting a CV strategy. Run it after generating your folds to verify
-that the CV is actually testing the model under conditions similar to
-the prediction task. If the KS statistic is large (above 0.3 is a
-reasonable threshold), consider switching to KNNDM or environmental
-blocking, or adjusting the block size to better match the prediction
-distances. The diagnostic does not tell you which strategy to use, but
-it tells you whether your current strategy is appropriate for the
-prediction problem you have defined.
+that the CV is testing the model under conditions similar to the
+prediction task. If the KS statistic is large (above 0.3 is a reasonable
+threshold), consider switching to KNNDM or environmental blocking, or
+adjusting the block size to better match the prediction distances. The
+diagnostic does not tell you which strategy to use, but it tells you
+whether your current strategy is appropriate for the prediction problem
+you have defined.
 
 ## Comparing random vs blocked CV
 
@@ -736,11 +736,11 @@ comparison
 #> =====================
 #> 
 #> Metric: rmse
-#> Random CV:  1.4327 (SD: 0.0008)
-#> Blocked CV: 1.7497 (SD: 0.0000)
+#> Random CV:  1.4501 (SD: 0.0178)
+#> Blocked CV: 1.7552 (SD: 0.0176)
 #> 
-#> Inflation: 18.1% deflated***
-#> p-value: 9.606e-25 (paired t-test, n=10 repeats)
+#> Inflation: 17.4% deflated***
+#> p-value: 8.43e-11 (paired t-test, n=10 repeats)
 #> 
 #> Random CV significantly deflates rmse estimates.
 ```
@@ -915,8 +915,8 @@ generate multiple fold sets and average across them.
 
 ### When NOT to use spatial CV
 
-Spatial CV is not always the answer. There are situations where standard
-random CV is appropriate even when the data has spatial coordinates.
+Standard random CV can be appropriate even when the data has spatial
+coordinates.
 
 **Interpolation tasks.** If the explicit goal is to predict at locations
 between known sites (e.g., gap-filling in a sensor network), random CV

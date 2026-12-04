@@ -80,7 +80,7 @@ borg(data, train_idx = train_idx, test_idx = test_idx)
 #>   Soft inflations:  0
 #>   Train indices:    105 rows
 #>   Test indices:     45 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:42
 #> 
 #> No risks detected.
 ```
@@ -161,7 +161,7 @@ borg_inspect(pp_bad, train_idx, test_idx, data = mtcars)
 #>   Soft inflations:  0
 #>   Train indices:    25 rows
 #>   Test indices:     7 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> --- HARD VIOLATIONS (must fix) ---
 #> 
@@ -188,7 +188,7 @@ borg_inspect(pp_good, train_idx, test_idx, data = mtcars)
 #>   Soft inflations:  0
 #>   Train indices:    25 rows
 #>   Test indices:     7 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -351,7 +351,7 @@ borg_inspect(rec_bad, train_idx, test_idx, data = mtcars)
 #>   Soft inflations:  0
 #>   Train indices:    25 rows
 #>   Test indices:     7 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> --- HARD VIOLATIONS (must fix) ---
 #> 
@@ -387,7 +387,7 @@ borg_inspect(rec_good, train_idx, test_idx, data = mtcars)
 #>   Soft inflations:  0
 #>   Train indices:    25 rows
 #>   Test indices:     7 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -566,7 +566,7 @@ borg_inspect(rolling, train_idx = NULL, test_idx = NULL)
 #>   Soft inflations:  0
 #>   Train indices:    0 rows
 #>   Test indices:     0 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -575,10 +575,11 @@ borg_inspect(rolling, train_idx = NULL, test_idx = NULL)
 
 ### When to Use BORG with mlr3
 
-mlr3 provides built-in resamplings through `rsmp()`, including `"cv"`,
-`"repeated_cv"`, and `"holdout"`. For spatial or temporal data, the
-`mlr3spatiotempcv` extension package adds specialized resamplings. If
-you are already using `mlr3spatiotempcv`, BORG’s main value is
+mlr3 provides built-in resamplings through
+[`rsmp()`](https://mlr3.mlr-org.com/reference/mlr_sugar.html), including
+`"cv"`, `"repeated_cv"`, and `"holdout"`. For spatial or temporal data,
+the `mlr3spatiotempcv` extension package adds specialized resamplings.
+If you are already using `mlr3spatiotempcv`, BORG’s main value is
 validation rather than generation. If you are not using that extension,
 BORG can generate properly blocked folds and inject them into mlr3 via
 [`borg_to_mlr3()`](https://gillescolling.com/BORG/reference/borg_to_mlr3.md).
@@ -591,6 +592,7 @@ Pass an mlr3 task and the train/test indices from one fold to
 ``` r
 
 library(mlr3)
+#> Warning: package 'mlr3' was built under R version 4.6.2
 
 task <- TaskClassif$new("iris", iris, target = "Species")
 resampling <- rsmp("cv", folds = 5)
@@ -599,6 +601,22 @@ resampling$instantiate(task)
 train_idx <- resampling$train_set(1)
 test_idx <- resampling$test_set(1)
 borg_inspect(task, train_idx, test_idx)
+#> BorgRisk Assessment
+#> ===================
+#> 
+#> Status: VALID (no hard violations)
+#>   Hard violations:  0
+#>   Soft inflations:  1
+#>   Train indices:    120 rows
+#>   Test indices:     30 rows
+#>   Inspected at:     2026-12-04 11:57:43
+#> 
+#> --- SOFT INFLATIONS (warnings) ---
+#> 
+#> [1] task_contains_test_data
+#>     mlr3 Task 'iris' contains 150 rows (full dataset). If used for CV, ensure test indices (30 rows) are properly held out.
+#>     Source: iris
+#>     Fix: Review evaluation workflow for potential information reuse
 ```
 
 For spatial tasks, this check catches cases where random CV was used on
@@ -622,10 +640,13 @@ d <- sim$data
 cv <- borg_cv(d, coords = c("x", "y"), target = "y.1", v = 5)
 resampling <- borg_to_mlr3(cv_obj = cv, data = d)
 resampling$iters
+#> [1] 5
 ```
 
-The returned resampling can be used directly with `mlr3::resample()` and
-`mlr3::benchmark()`:
+The returned resampling can be used directly with
+[`mlr3::resample()`](https://mlr3.mlr-org.com/reference/resample.html)
+and
+[`mlr3::benchmark()`](https://mlr3.mlr-org.com/reference/benchmark.html):
 
 ``` r
 
@@ -797,7 +818,7 @@ result
 #>   Soft inflations:  0
 #>   Train indices:    252 rows
 #>   Test indices:     113 rows
-#>   Inspected at:     2026-10-23 11:06:46
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -828,7 +849,7 @@ borg_inspect(rolling, train_idx = NULL, test_idx = NULL)
 #>   Soft inflations:  0
 #>   Train indices:    0 rows
 #>   Test indices:     0 rows
-#>   Inspected at:     2026-10-23 11:06:47
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -869,7 +890,7 @@ result
 #>   Soft inflations:  0
 #>   Train indices:    91 rows
 #>   Test indices:     109 rows
-#>   Inspected at:     2026-10-23 11:06:47
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> No risks detected.
 ```
@@ -955,7 +976,7 @@ result
 #>   Soft inflations:  0
 #>   Train indices:    105 rows
 #>   Test indices:     45 rows
-#>   Inspected at:     2026-10-23 11:06:47
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> --- HARD VIOLATIONS (must fix) ---
 #> 
@@ -992,7 +1013,7 @@ result
 #>   Soft inflations:  0
 #>   Train indices:    100 rows
 #>   Test indices:     100 rows
-#>   Inspected at:     2026-10-23 11:06:47
+#>   Inspected at:     2026-12-04 11:57:43
 #> 
 #> --- HARD VIOLATIONS (must fix) ---
 #> 
@@ -1105,7 +1126,7 @@ follow these steps:
 
 ## See Also
 
-- [`vignette("quickstart")`](https://gillescolling.com/BORG/articles/quickstart.md)
+- [`vignette("BORG")`](https://gillescolling.com/BORG/articles/BORG.md)
   for basic usage and concepts
 
 - [`vignette("risk-taxonomy")`](https://gillescolling.com/BORG/articles/risk-taxonomy.md)

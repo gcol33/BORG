@@ -85,7 +85,9 @@ borg_compare_cv(
 
 - seed:
 
-  Integer. Random seed for reproducibility.
+  Integer or NULL. Base seed. Repeat `r` draws its blocked folds with
+  `seed + 1000 * (r - 1)` and its random folds with the seed after that,
+  so repeats differ and the whole run is reproducible. `NULL` uses 42.
 
 - verbose:
 

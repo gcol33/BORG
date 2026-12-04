@@ -1,10 +1,6 @@
 # Articles
 
-### Getting Started
-
-- [Quick Start](https://gillescolling.com/BORG/articles/quickstart.md):
-
-### Deep Dives
+### Deep dives
 
 - [Risk
   Taxonomy](https://gillescolling.com/BORG/articles/risk-taxonomy.md):

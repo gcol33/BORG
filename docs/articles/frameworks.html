@@ -44,14 +44,21 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../articles/quickstart.html">Get Started</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/BORG.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/quickstart.html">Quick Start</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Deep dives</h6></li>
     <li><a class="dropdown-item" href="../articles/risk-taxonomy.html">Risk Taxonomy</a></li>
     <li><a class="dropdown-item" href="../articles/frameworks.html">Framework Integration</a></li>
+    <li><a class="dropdown-item" href="../articles/aoa-extrapolation.html">Area of Applicability and Extrapolation Detection</a></li>
+    <li><a class="dropdown-item" href="../articles/diagnostics.html">Post-Fit Diagnostics</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-selection.html">Feature Selection with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/model-comparison.html">Model Comparison with Blocked Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/spatial-cv.html">Spatial Cross-Validation</a></li>
+    <li><a class="dropdown-item" href="../articles/temporal-cv.html">Temporal Cross-Validation</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -60,6 +67,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-lightswitch" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Light switch"><span class="fa fa-sun"></span></button>
   <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-lightswitch">
@@ -68,7 +76,6 @@
     <li><button class="dropdown-item" data-bs-theme-value="auto"><span class="fa fa-adjust"></span> Auto</button></li>
   </ul>
 </li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/gcol33/BORG" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
       </ul>
 </div>
 
@@ -86,7 +93,7 @@
                         <h4 data-toc-skip class="author">Gilles
 Colling</h4>
             
-            <h4 data-toc-skip class="date">2026-10-23</h4>
+            <h4 data-toc-skip class="date">2026-12-04</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gcol33/BORG/blob/HEAD/vignettes/frameworks.Rmd" class="external-link"><code>vignettes/frameworks.Rmd</code></a></small>
       <div class="d-none name"><code>frameworks.Rmd</code></div>
@@ -235,7 +242,7 @@ a vector of test indices.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    105 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     45 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:42</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 <div class="section level3">
@@ -308,7 +315,7 @@ partition.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    25 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     7 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -335,7 +342,7 @@ partition.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    25 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     7 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -485,7 +492,7 @@ flags it as a hard violation.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    25 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     7 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -521,7 +528,7 @@ flags it as a hard violation.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    25 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     7 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -669,7 +676,7 @@ with <code><a href="../reference/borg_inspect.html">borg_inspect()</a></code>:</
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    0 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     0 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -680,7 +687,7 @@ with <code><a href="../reference/borg_inspect.html">borg_inspect()</a></code>:</
 <div class="section level3">
 <h3 id="when-to-use-borg-with-mlr3">When to Use BORG with mlr3<a class="anchor" aria-label="anchor" href="#when-to-use-borg-with-mlr3"></a>
 </h3>
-<p>mlr3 provides built-in resamplings through <code>rsmp()</code>,
+<p>mlr3 provides built-in resamplings through <code><a href="https://mlr3.mlr-org.com/reference/mlr_sugar.html" class="external-link">rsmp()</a></code>,
 including <code>"cv"</code>, <code>"repeated_cv"</code>, and
 <code>"holdout"</code>. For spatial or temporal data, the
 <code>mlr3spatiotempcv</code> extension package adds specialized
@@ -696,14 +703,31 @@ inject them into mlr3 via <code><a href="../reference/borg_to_mlr3.html">borg_to
 <code><a href="../reference/borg_inspect.html">borg_inspect()</a></code>:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://mlr3.mlr-org.com" class="external-link">mlr3</a></span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: package 'mlr3' was built under R version 4.6.2</span></span>
 <span></span>
-<span><span class="va">task</span> <span class="op">&lt;-</span> <span class="va">TaskClassif</span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="st">"iris"</span>, <span class="va">iris</span>, target <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span>
-<span><span class="va">resampling</span> <span class="op">&lt;-</span> <span class="fu">rsmp</span><span class="op">(</span><span class="st">"cv"</span>, folds <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
+<span><span class="va">task</span> <span class="op">&lt;-</span> <span class="va"><a href="https://mlr3.mlr-org.com/reference/TaskClassif.html" class="external-link">TaskClassif</a></span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="st">"iris"</span>, <span class="va">iris</span>, target <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span>
+<span><span class="va">resampling</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://mlr3.mlr-org.com/reference/mlr_sugar.html" class="external-link">rsmp</a></span><span class="op">(</span><span class="st">"cv"</span>, folds <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">resampling</span><span class="op">$</span><span class="fu">instantiate</span><span class="op">(</span><span class="va">task</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">train_idx</span> <span class="op">&lt;-</span> <span class="va">resampling</span><span class="op">$</span><span class="fu">train_set</span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">test_idx</span> <span class="op">&lt;-</span> <span class="va">resampling</span><span class="op">$</span><span class="fu">test_set</span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/borg_inspect.html">borg_inspect</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">train_idx</span>, <span class="va">test_idx</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/borg_inspect.html">borg_inspect</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">train_idx</span>, <span class="va">test_idx</span><span class="op">)</span></span>
+<span><span class="co">#&gt; BorgRisk Assessment</span></span>
+<span><span class="co">#&gt; ===================</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Status: VALID (no hard violations)</span></span>
+<span><span class="co">#&gt;   Hard violations:  0</span></span>
+<span><span class="co">#&gt;   Soft inflations:  1</span></span>
+<span><span class="co">#&gt;   Train indices:    120 rows</span></span>
+<span><span class="co">#&gt;   Test indices:     30 rows</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; --- SOFT INFLATIONS (warnings) ---</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; [1] task_contains_test_data</span></span>
+<span><span class="co">#&gt;     mlr3 Task 'iris' contains 150 rows (full dataset). If used for CV, ensure test indices (30 rows) are properly held out.</span></span>
+<span><span class="co">#&gt;     Source: iris</span></span>
+<span><span class="co">#&gt;     Fix: Review evaluation workflow for potential information reuse</span></span></code></pre></div>
 <p>For spatial tasks, this check catches cases where random CV was used
 on autocorrelated data. You can iterate over all folds and aggregate the
 results if needed.</p>
@@ -723,15 +747,16 @@ will not overwrite the existing splits).</p>
 <span></span>
 <span><span class="va">cv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/borg_cv.html">borg_cv</a></span><span class="op">(</span><span class="va">d</span>, coords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="st">"y"</span><span class="op">)</span>, target <span class="op">=</span> <span class="st">"y.1"</span>, v <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">resampling</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/borg_to_mlr3.html">borg_to_mlr3</a></span><span class="op">(</span>cv_obj <span class="op">=</span> <span class="va">cv</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span></span>
-<span><span class="va">resampling</span><span class="op">$</span><span class="va">iters</span></span></code></pre></div>
+<span><span class="va">resampling</span><span class="op">$</span><span class="va">iters</span></span>
+<span><span class="co">#&gt; [1] 5</span></span></code></pre></div>
 <p>The returned resampling can be used directly with
-<code>mlr3::resample()</code> and <code>mlr3::benchmark()</code>:</p>
+<code><a href="https://mlr3.mlr-org.com/reference/resample.html" class="external-link">mlr3::resample()</a></code> and <code><a href="https://mlr3.mlr-org.com/reference/benchmark.html" class="external-link">mlr3::benchmark()</a></code>:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="va">TaskRegr</span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="st">"spatial"</span>, backend <span class="op">=</span> <span class="va">d</span>, target <span class="op">=</span> <span class="st">"y.1"</span><span class="op">)</span></span>
-<span><span class="va">learner</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="fu">lrn</span><span class="op">(</span><span class="st">"regr.rpart"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="va"><a href="https://mlr3.mlr-org.com/reference/TaskRegr.html" class="external-link">TaskRegr</a></span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="st">"spatial"</span>, backend <span class="op">=</span> <span class="va">d</span>, target <span class="op">=</span> <span class="st">"y.1"</span><span class="op">)</span></span>
+<span><span class="va">learner</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="fu"><a href="https://mlr3.mlr-org.com/reference/mlr_sugar.html" class="external-link">lrn</a></span><span class="op">(</span><span class="st">"regr.rpart"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">rr</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="fu">resample</span><span class="op">(</span><span class="va">task</span>, <span class="va">learner</span>, <span class="va">resampling</span><span class="op">)</span></span>
-<span><span class="va">rr</span><span class="op">$</span><span class="fu">aggregate</span><span class="op">(</span><span class="fu">mlr3</span><span class="fu">::</span><span class="fu">msr</span><span class="op">(</span><span class="st">"regr.rmse"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">rr</span> <span class="op">&lt;-</span> <span class="fu">mlr3</span><span class="fu">::</span><span class="fu"><a href="https://mlr3.mlr-org.com/reference/resample.html" class="external-link">resample</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">learner</span>, <span class="va">resampling</span><span class="op">)</span></span>
+<span><span class="va">rr</span><span class="op">$</span><span class="fu">aggregate</span><span class="op">(</span><span class="fu">mlr3</span><span class="fu">::</span><span class="fu"><a href="https://mlr3.mlr-org.com/reference/mlr_sugar.html" class="external-link">msr</a></span><span class="op">(</span><span class="st">"regr.rmse"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Note that <code><a href="../reference/borg_to_mlr3.html">borg_to_mlr3()</a></code> accepts either a
 <code>cv_obj</code> (a <code>borg_cv</code> object) or raw
 <code>folds</code> and <code>data</code> arguments. When using
@@ -880,7 +905,7 @@ violation.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    252 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     113 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:46</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -908,7 +933,7 @@ leakage:</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    0 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     0 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:47</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -949,7 +974,7 @@ rather than learning generalizable relationships.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    91 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     109 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:47</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; No risks detected.</span></span></code></pre></div>
 </div>
@@ -1029,7 +1054,7 @@ a data frame plus index vectors.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    105 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     45 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:47</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -1063,7 +1088,7 @@ errors corrupt index boundaries.</p>
 <span><span class="co">#&gt;   Soft inflations:  0</span></span>
 <span><span class="co">#&gt;   Train indices:    100 rows</span></span>
 <span><span class="co">#&gt;   Test indices:     100 rows</span></span>
-<span><span class="co">#&gt;   Inspected at:     2026-10-23 11:06:47</span></span>
+<span><span class="co">#&gt;   Inspected at:     2026-12-04 11:57:43</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; --- HARD VIOLATIONS (must fix) ---</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -1167,7 +1192,7 @@ performance of your model.</p></li>
 <h2 id="see-also">See Also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li><p><code><a href="../articles/quickstart.html">vignette("quickstart")</a></code> for basic usage and
+<li><p><code><a href="../articles/BORG.html">vignette("BORG")</a></code> for basic usage and
 concepts</p></li>
 <li><p><code><a href="../articles/risk-taxonomy.html">vignette("risk-taxonomy")</a></code> for the complete catalog
 of detectable risks</p></li>
