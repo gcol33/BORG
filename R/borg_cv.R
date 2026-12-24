@@ -23,7 +23,8 @@
 #'   frame or matrix with one row per observation. Required when
 #'   \code{strategy = "environmental_block"}. Optional for
 #'   \code{"spatial_plus"}, which otherwise uses the numeric columns of
-#'   \code{data} other than the coordinate, target, time and group columns.
+#'   \code{data} other than the coordinate, target, time and group columns
+#'   (time and group columns are also taken from \code{diagnosis}).
 #' @param dist_mat A distance matrix or \code{dist} object for custom blocking.
 #'   Must be an \code{n x n} matrix matching \code{nrow(data)}. Required when
 #'   \code{strategy = "custom_block"}.
@@ -38,7 +39,9 @@
 #'   If NULL, automatically determined from diagnosis.
 #' @param buffer Numeric. Spatial buffer distance (in coordinate units).
 #'   Training points within this distance of any test-fold point are removed
-#'   to reduce autocorrelation leakage. Default: NULL (no buffer).
+#'   to reduce autocorrelation leakage. Observations with a missing
+#'   coordinate have no distance to other points: they are never removed and
+#'   remove no other point. Default: NULL (no buffer).
 #' @param strategy Character. Override the auto-detected CV strategy. Use
 #'   \code{"temporal_expanding"} for expanding window (forward-chaining) or
 #'   \code{"temporal_sliding"} for fixed-size sliding window. The expanding
@@ -85,8 +88,8 @@
 #' using k-means clustering on coordinates. Block size is set to exceed the
 #' estimated autocorrelation range. This ensures train and test sets are
 #' spatially separated. Observations with a missing coordinate cannot be
-#' placed in a block; the spatial block, checkerboard and hexagonal strategies
-#' assign them to folds at random and warn. Blocking needs at least \code{v}
+#' placed in a block; the spatial block, spatial+, checkerboard and hexagonal
+#' strategies assign them to folds at random and warn. Blocking needs at least \code{v}
 #' distinct locations.
 #' }
 #'
@@ -255,7 +258,10 @@ borg_cv <- function(data,
     "leave_location_out" = generate_leave_location_out_folds(data, v, diagnosis, coords, verbose, seed = seed),
     "llto" = generate_llto_folds(data, v, diagnosis, coords, time, groups, verbose, seed = seed),
     "spatial_plus" = generate_spatial_plus_folds(data, v, diagnosis, coords, env, verbose,
-                                                 exclude = c(target, time, groups)),
+                                                 exclude = c(target, time, groups,
+                                                             diagnosis@temporal$time_col,
+                                                             diagnosis@clustered$group_col),
+                                                 seed = seed),
       "temporal_block" = generate_temporal_block_folds(data, v, diagnosis, time, embargo, verbose),
       "temporal_expanding" = generate_temporal_expanding_folds(data, v, diagnosis, time, embargo, verbose),
       "temporal_sliding" = generate_temporal_sliding_folds(data, v, diagnosis, time, embargo, verbose),
@@ -433,12 +439,11 @@ generate_random_folds <- function(data, v, seed = NULL) {
 }
 
 
-#' k-means blocks for a fold generator. The number of centres is capped at
-#' the number of distinct rows of \code{mat}, since k-means cannot place more
-#' centres than there are distinct points. Fewer than v distinct rows cannot
-#' fill v folds and is an error.
+#' Cap a requested block count at the number of distinct rows of \code{mat},
+#' since identical points belong in one block. Fewer than v distinct rows
+#' cannot fill v folds and is an error.
 #' @noRd
-.kmeans_blocks <- function(mat, n_clusters, v, what = "locations") {
+.cap_blocks <- function(mat, n_clusters, v, what = "locations") {
   n_distinct <- nrow(unique(mat))
   if (n_distinct < v) {
     stop(sprintf(
@@ -446,7 +451,20 @@ generate_random_folds <- function(data, v, seed = NULL) {
       v, v, what, n_distinct
     ), call. = FALSE)
   }
-  n_clusters <- min(n_clusters, n_distinct)
+  min(n_clusters, n_distinct)
+}
+
+
+#' k-means blocks for a fold generator, with the block count capped by
+#' \code{.cap_blocks()}. When every row is its own block there is nothing to
+#' cluster, and \code{stats::kmeans()} does not accept that many centres.
+#' @noRd
+.kmeans_blocks <- function(mat, n_clusters, v, what = "locations") {
+  n_clusters <- .cap_blocks(mat, n_clusters, v, what)
+  if (n_clusters == nrow(mat)) {
+    return(list(cluster = seq_len(nrow(mat)), centers = mat,
+                n_clusters = n_clusters))
+  }
   km <- stats::kmeans(mat, centers = n_clusters, nstart = 10)
   list(cluster = as.integer(km$cluster), centers = km$centers,
        n_clusters = n_clusters)
@@ -596,7 +614,7 @@ generate_spatial_block_folds <- function(data, v, diagnosis, coords, block_size,
 #' \doi{10.1016/j.jag.2023.103364}
 #' @noRd
 generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose,
-                                        exclude = NULL) {
+                                        exclude = NULL, seed = NULL) {
   if (is.null(coords)) coords <- diagnosis@spatial$coords_used
   if (is.null(coords)) {
     stop("Spatial+ requires coordinates. Provide 'coords' argument.")
@@ -607,11 +625,15 @@ generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose
   y <- coord_info$y
   n <- nrow(data)
 
-  # Stage 1: Hierarchical spatial clustering
-  dist_mat <- compute_distance_matrix(x, y)
+  # Stage 1: Hierarchical spatial clustering of the observations with
+  # complete coordinates; the others stay without a cluster
+  complete <- stats::complete.cases(x, y)
+  xy <- cbind(x, y)[complete, , drop = FALSE]
+  n_clusters <- .cap_blocks(xy, max(v * 2, ceiling(nrow(xy) / 15)), v)
+  dist_mat <- compute_distance_matrix(xy[, 1], xy[, 2])
   hc <- stats::hclust(stats::as.dist(dist_mat), method = "ward.D2")
-  n_clusters <- max(v * 2, ceiling(n / 15))
-  clusters <- stats::cutree(hc, k = n_clusters)
+  clusters <- rep(NA_integer_, n)
+  clusters[complete] <- stats::cutree(hc, k = n_clusters)
 
   # Stage 2: If env provided, ensure feature-space representativeness
   # within each block assignment
@@ -632,7 +654,7 @@ generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose
     # Compute cluster centroids in env space
     env_scaled <- scale(env_mat)
     cluster_centroids <- do.call(rbind, lapply(cluster_ids, function(cid) {
-      colMeans(env_scaled[clusters == cid, , drop = FALSE], na.rm = TRUE)
+      colMeans(env_scaled[which(clusters == cid), , drop = FALSE], na.rm = TRUE)
     }))
 
     # Greedy assignment maximizing environmental diversity per fold
@@ -676,7 +698,8 @@ generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose
     }
   }
 
-  obs_folds <- fold_assignment[match(clusters, cluster_ids)]
+  if (!is.null(seed)) set.seed(seed)
+  obs_folds <- .fill_unassigned_folds(fold_assignment[match(clusters, cluster_ids)], v)
 
   folds <- lapply(seq_len(v), function(i) {
     list(train = which(obs_folds != i), test = which(obs_folds == i))

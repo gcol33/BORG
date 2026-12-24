@@ -134,6 +134,8 @@ haversine_distance_matrix <- function(lon, lat) {
 #'
 #' Removes training observations within `buffer` distance of any test point.
 #' Uses CRS-aware distance (Haversine for geographic, Euclidean otherwise).
+#' A pair in which either point has a missing coordinate has no distance and
+#' excludes nothing.
 #'
 #' @noRd
 apply_spatial_buffer <- function(folds, x_coord, y_coord, buffer,
@@ -159,7 +161,7 @@ apply_spatial_buffer <- function(folds, x_coord, y_coord, buffer,
       } else {
         dists <- sqrt((x_coord[j] - test_x)^2 + (y_coord[j] - test_y)^2)
       }
-      min(dists) > buffer
+      !any(dists <= buffer, na.rm = TRUE)
     }, logical(1))
 
     n_removed <- sum(!train_keep)

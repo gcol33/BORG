@@ -20,7 +20,8 @@ expect_partition <- function(folds, n) {
 
 test_that("grid strategies keep observations with missing coordinates", {
   d <- na_coord_data()
-  for (strategy in c("checkerboard", "hexagonal", "spatial_block")) {
+  for (strategy in c("checkerboard", "hexagonal", "spatial_block",
+                     "spatial_plus")) {
     expect_warning(
       cv <- borg_cv(d, coords = c("x", "y"), target = "z",
                     strategy = strategy, block_size = 20),
@@ -163,4 +164,64 @@ test_that("environmental_block reads a SpatRaster env at the coordinates", {
                         strategy = "environmental_block", env = extracted)
   expect_identical(from_raster$folds, from_table$folds)
   expect_partition(from_raster$folds, nrow(d))
+})
+
+test_that("a buffer ignores pairs with a missing coordinate", {
+  d <- na_coord_data()
+  missing <- c(3, 50, 70)
+  for (strategy in c("checkerboard", "hexagonal", "spatial_block")) {
+    cv <- suppressWarnings(
+      borg_cv(d, coords = c("x", "y"), target = "z", strategy = strategy,
+              block_size = 20, buffer = 5)
+    )
+    for (f in cv$folds) {
+      expect_true(all(missing %in% c(f$train, f$test)), info = strategy)
+      dm <- as.matrix(stats::dist(d[, c("x", "y")]))
+      test_ok <- setdiff(f$test, missing)
+      others <- setdiff(seq_len(nrow(d)), c(f$test, missing))
+      near <- apply(dm[others, test_ok, drop = FALSE], 1, min) <= 5
+      expect_setequal(setdiff(f$train, missing), others[!near])
+    }
+  }
+})
+
+test_that("spatial_block works when every complete location is one block", {
+  d <- data.frame(x = c(1:5, rep(NA, 5)) * 10, y = c(1:5, rep(NA, 5)) * 10,
+                  z = c(2, 5, 1, 4, 3, 6, 9, 7, 8, 10))
+  cv <- suppressWarnings(borg_cv(d, coords = c("x", "y"), target = "z",
+                                 strategy = "spatial_block"))
+  expect_partition(cv$folds, nrow(d))
+  for (f in cv$folds) expect_length(intersect(f$test, 1:5), 1)
+})
+
+test_that("spatial_plus keeps observations at one location in one fold", {
+  set.seed(9)
+  d <- data.frame(x = rep(1:7 * 10, length.out = 70),
+                  y = rep(1:7 * 10, length.out = 70), e = rnorm(70),
+                  z = rnorm(70))
+  cv <- borg_cv(d, coords = c("x", "y"), target = "z",
+                strategy = "spatial_plus")
+  expect_partition(cv$folds, nrow(d))
+  for (f in cv$folds) {
+    expect_length(intersect(d$x[f$train], d$x[f$test]), 0)
+  }
+  expect_error(
+    borg_cv(d[d$x <= 30, ], coords = c("x", "y"), target = "z",
+            strategy = "spatial_plus"),
+    "at least 5 distinct locations; found 3"
+  )
+})
+
+test_that("spatial_plus leaves out time and group columns of the diagnosis", {
+  set.seed(6)
+  d <- data.frame(x = runif(120, 0, 100), y = runif(120, 0, 100),
+                  e1 = rnorm(120), z = rnorm(120), t = seq_len(120),
+                  g = rep(1:12, each = 10))
+  diag <- borg_diagnose(d, coords = c("x", "y"), time = "t", groups = "g",
+                        target = "z")
+  default_env <- borg_cv(d, diagnosis = diag, target = "z",
+                         strategy = "spatial_plus")
+  given_env <- borg_cv(d, diagnosis = diag, strategy = "spatial_plus",
+                       env = d["e1"])
+  expect_identical(default_env$folds, given_env$folds)
 })

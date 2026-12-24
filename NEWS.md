@@ -30,14 +30,17 @@
   observations that have a missing coordinate. They were left out of every
   train and test set (checkerboard) or grouped into one pseudo-cell after an
   "NAs introduced by coercion" warning (hexagonal). They are now assigned to
-  folds at random, as `"spatial_block"` already did, and all three strategies
-  report how many observations this concerns in a warning.
+  folds at random, as `"spatial_block"` already did, and these strategies
+  report how many observations this concerns in a warning. The same now holds
+  for `"spatial_plus"`, which stopped with "NA/NaN/Inf in foreign function
+  call", and `buffer` accepts missing coordinates.
 * `borg_cv()` with `strategy = "spatial_block"` or `"environmental_block"` no
   longer fails with "more cluster centres than distinct data points" when the
   data hold fewer distinct locations (or environmental conditions) than the
   block count: the number of blocks is capped at the number of distinct
   points. Fewer distinct points than `v` is reported as an error that names
-  both numbers.
+  both numbers. `"spatial_plus"` applies the same limits, so observations at
+  one location are no longer split between folds.
 * `borg_cv(strategy = "spatial_plus")` uses a `SpatRaster` passed as `env`
   (values are extracted at the coordinates); it was ignored. Without `env`,
   the target, time and group columns are no longer counted among the

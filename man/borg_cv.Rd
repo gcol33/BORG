@@ -50,7 +50,8 @@ A \code{SpatRaster} (values are extracted at the coordinates), or a data
 frame or matrix with one row per observation. Required when
 \code{strategy = "environmental_block"}. Optional for
 \code{"spatial_plus"}, which otherwise uses the numeric columns of
-\code{data} other than the coordinate, target, time and group columns.}
+\code{data} other than the coordinate, target, time and group columns
+(time and group columns are also taken from \code{diagnosis}).}
 
 \item{dist_mat}{A distance matrix or \code{dist} object for custom blocking.
 Must be an \code{n x n} matrix matching \code{nrow(data)}. Required when
@@ -70,7 +71,9 @@ If NULL, automatically determined from diagnosis.}
 
 \item{buffer}{Numeric. Spatial buffer distance (in coordinate units).
 Training points within this distance of any test-fold point are removed
-to reduce autocorrelation leakage. Default: NULL (no buffer).}
+to reduce autocorrelation leakage. Observations with a missing
+coordinate have no distance to other points: they are never removed and
+remove no other point. Default: NULL (no buffer).}
 
 \item{strategy}{Character. Override the auto-detected CV strategy. Use
 \code{"temporal_expanding"} for expanding window (forward-chaining) or
@@ -129,8 +132,8 @@ When spatial dependencies are detected, data are partitioned into spatial blocks
 using k-means clustering on coordinates. Block size is set to exceed the
 estimated autocorrelation range. This ensures train and test sets are
 spatially separated. Observations with a missing coordinate cannot be
-placed in a block; the spatial block, checkerboard and hexagonal strategies
-assign them to folds at random and warn. Blocking needs at least \code{v}
+placed in a block; the spatial block, spatial+, checkerboard and hexagonal
+strategies assign them to folds at random and warn. Blocking needs at least \code{v}
 distinct locations.
 }
 
