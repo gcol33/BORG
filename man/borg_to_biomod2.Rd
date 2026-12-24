@@ -12,11 +12,20 @@ borg_to_biomod2(borg_cv)
 \value{
 A matrix where each column is a CV run and each row is an
 observation. Values are \code{TRUE} (calibration) or \code{FALSE}
-(validation), matching biomod2's \code{DataSplitTable} format.
+(validation). Columns are named \code{_allData_RUN1},
+\code{_allData_RUN2}, ..., as biomod2 expects for the
+\code{CV.user.table} argument (with \code{CV.strategy = "user.defined"}).
 }
 \description{
 Converts BORG CV folds to the data split table format expected by
 biomod2's \code{BIOMOD_Modeling()} function.
+}
+\details{
+Only the training rows of a fold are marked for calibration. biomod2 has no
+third state, so points that a fold excludes from both sets (spatial
+buffers, embargoes, temporal designs) are marked for validation, with a
+warning: the calibrated models are those of the BORG folds, while biomod2's
+validation scores include the excluded points.
 }
 \examples{
 set.seed(42)

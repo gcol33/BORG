@@ -15,15 +15,17 @@ inspection. If NULL, \code{borg_validate()} is called first.}
 
 \item{fix}{Character vector specifying which risk types to attempt to fix.
 Default: \code{"all"} attempts all rewritable violations.
-Other options: \code{"preprocessing"}, \code{"feature_engineering"},
-\code{"thresholds"}.}
+Other options: \code{"preprocessing"} (centering, scaling, imputation,
+PCA), \code{"feature_engineering"} (encodings), \code{"thresholds"}, or
+the \code{type} of a risk, e.g. \code{"preprocessing_leak"}.}
 }
 \value{
 A list containing:
 \describe{
 \item{workflow}{The rewritten workflow (modified in place where possible)}
 \item{fixed}{Character vector of risk types that were successfully fixed}
-\item{unfixable}{Character vector of risk types that could not be fixed}
+\item{unfixable}{Character vector of risk types that could not be fixed:
+failed rewrites and hard violations for which there is no rewrite}
 \item{report}{\code{BorgRisk} object from post-rewrite validation}
 }
 }
@@ -37,8 +39,8 @@ by restructuring the pipeline to eliminate information leakage.
 \describe{
 \item{Preprocessing on full data}{Refits preprocessing objects using
 only training indices}
-\item{Feature engineering leaks}{Recomputes target encodings, embeddings,
-and derived features using train-only data}
+\item{Feature engineering leaks}{Refits encodings held in a recipe or a
+caret \code{preProcess} object using train-only data}
 \item{Threshold optimization}{Moves threshold selection to training/validation
 data}
 }
@@ -48,6 +50,8 @@ Some violations cannot be automatically fixed:
 \item Train-test index overlap (requires new split)
 \item Target leakage in original features (requires domain intervention)
 \item Temporal look-ahead in features (requires feature re-engineering)
+\item Derived features already stored as columns of \code{data} (the
+computation behind them is not known)
 }
 }
 \examples{

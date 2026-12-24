@@ -71,7 +71,7 @@ audit_predictions <- function(predictions, train_idx, test_idx,
       # Check for suspiciously perfect correlation
       if (n_pred >= 3) {
         cor_val <- tryCatch(
-          cor(predictions, actual, use = "pairwise.complete.obs"),
+          suppressWarnings(cor(predictions, actual, use = "pairwise.complete.obs")),
           error = function(e) NA
         )
 
@@ -103,13 +103,14 @@ audit_predictions <- function(predictions, train_idx, test_idx,
           source_object = "predictions"
         )))
       }
-    } else if (is.factor(predictions) || is.factor(actual)) {
+    } else if (is.factor(predictions) || is.factor(actual) ||
+               is.character(predictions) || is.character(actual)) {
       # Classification: check for perfect accuracy
       pred_char <- as.character(predictions)
       actual_char <- as.character(actual)
 
       accuracy <- mean(pred_char == actual_char, na.rm = TRUE)
-      if (accuracy > 0.99 && n_pred > 20) {
+      if (isTRUE(accuracy > 0.99) && n_pred > 20) {
         risks <- c(risks, list(.new_risk(
           type = "suspiciously_high_accuracy",
           severity = "soft_inflation",
@@ -196,7 +197,10 @@ audit_predictions <- function(predictions, train_idx, test_idx,
 #'
 #' Generates a detailed report of cross-validation leakage issues.
 #'
-#' @param cv_object A cross-validation object (trainControl, vfold_cv, etc.).
+#' @param cv_object A cross-validation object: a \code{borg_cv} object, an
+#'   rsample \code{rset} (e.g. from \code{vfold_cv()}), or a caret
+#'   \code{trainControl} with \code{index} set. Other classes give a warning
+#'   and an empty report.
 #' @param train_idx Integer vector of training indices.
 #' @param test_idx Integer vector of test indices.
 #'
@@ -224,88 +228,43 @@ cv_leakage_report <- function(cv_object, train_idx, test_idx) {
     issues = list()
   )
 
-  # Detect CV type and extract folds
-  if (inherits(cv_object, "vfold_cv") || inherits(cv_object, "rset")) {
-    # rsample object
-    if ("splits" %in% names(cv_object)) {
-      for (i in seq_len(nrow(cv_object))) {
-        split <- cv_object$splits[[i]]
-        fold_id <- if ("id" %in% names(cv_object)) cv_object$id[i] else paste0("Fold", i)
+  folds <- .cv_report_folds(cv_object)
+  ids <- make.unique(vapply(folds, function(f) f$id, character(1)))
 
-        # Get analysis (training) indices for this fold
-        analysis_idx <- NULL
-        if (!is.null(split$in_id)) {
-          analysis_idx <- split$in_id
-        }
+  for (i in seq_along(folds)) {
+    fold_id <- ids[i]
+    analysis_idx <- folds[[i]]$analysis
+    leaked_test <- intersect(analysis_idx, test_idx)
+    non_train <- setdiff(analysis_idx, train_idx)
 
-        if (!is.null(analysis_idx)) {
-          # Check for test indices in analysis set
-          leaked_test <- intersect(analysis_idx, test_idx)
-          leaked_train <- setdiff(analysis_idx, train_idx)
+    report$folds[[fold_id]] <- list(
+      fold_id = fold_id,
+      n_analysis = length(analysis_idx),
+      n_assessment = folds[[i]]$n_assessment,
+      leaked_test_indices = leaked_test,
+      n_leaked_test = length(leaked_test),
+      non_train_indices = non_train,
+      n_non_train = length(non_train)
+    )
 
-          fold_info <- list(
-            fold_id = fold_id,
-            n_analysis = length(analysis_idx),
-            n_assessment = if (!is.null(split$out_id)) length(split$out_id) else NA,
-            leaked_test_indices = leaked_test,
-            n_leaked_test = length(leaked_test),
-            non_train_indices = leaked_train,
-            n_non_train = length(leaked_train)
-          )
-
-          report$folds[[fold_id]] <- fold_info
-
-          if (length(leaked_test) > 0) {
-            report$issues <- c(report$issues, list(list(
-              fold = fold_id,
-              type = "test_in_analysis",
-              severity = "hard_violation",
-              description = sprintf("%s: %d test indices in analysis set", fold_id, length(leaked_test)),
-              indices = leaked_test
-            )))
-          }
-
-          if (length(leaked_train) > 0) {
-            report$issues <- c(report$issues, list(list(
-              fold = fold_id,
-              type = "non_train_in_analysis",
-              severity = "hard_violation",
-              description = sprintf("%s: %d non-training indices in analysis set", fold_id, length(leaked_train)),
-              indices = leaked_train
-            )))
-          }
-        }
-      }
+    if (length(leaked_test) > 0) {
+      report$issues <- c(report$issues, list(list(
+        fold = fold_id,
+        type = "test_in_analysis",
+        severity = "hard_violation",
+        description = sprintf("%s: %d test indices in analysis set", fold_id, length(leaked_test)),
+        indices = leaked_test
+      )))
     }
-  } else if (.is_trainControl(cv_object)) {
-    # caret trainControl
-    if (!is.null(cv_object$index)) {
-      for (i in seq_along(cv_object$index)) {
-        fold_idx <- cv_object$index[[i]]
-        fold_id <- names(cv_object$index)[i]
-        if (is.null(fold_id)) fold_id <- paste0("Fold", i)
 
-        leaked_test <- intersect(fold_idx, test_idx)
-
-        fold_info <- list(
-          fold_id = fold_id,
-          n_in_fold = length(fold_idx),
-          leaked_test_indices = leaked_test,
-          n_leaked_test = length(leaked_test)
-        )
-
-        report$folds[[fold_id]] <- fold_info
-
-        if (length(leaked_test) > 0) {
-          report$issues <- c(report$issues, list(list(
-            fold = fold_id,
-            type = "test_in_fold",
-            severity = "hard_violation",
-            description = sprintf("%s: %d test indices in CV fold", fold_id, length(leaked_test)),
-            indices = leaked_test
-          )))
-        }
-      }
+    if (length(non_train) > 0) {
+      report$issues <- c(report$issues, list(list(
+        fold = fold_id,
+        type = "non_train_in_analysis",
+        severity = "hard_violation",
+        description = sprintf("%s: %d non-training indices in analysis set", fold_id, length(non_train)),
+        indices = non_train
+      )))
     }
   }
 
@@ -316,6 +275,58 @@ cv_leakage_report <- function(cv_object, train_idx, test_idx) {
 
   class(report) <- c("borg_cv_report", "list")
   report
+}
+
+
+#' Folds of a CV object in the form cv_leakage_report() checks
+#'
+#' @return List with one element per fold: \code{id}, \code{analysis} (row
+#'   indices the model is fitted on) and \code{n_assessment}.
+#' @noRd
+.cv_report_folds <- function(cv_object) {
+  if (inherits(cv_object, "borg_cv")) {
+    return(lapply(seq_along(cv_object$folds), function(i) {
+      fold <- cv_object$folds[[i]]
+      list(id = paste0("Fold", i), analysis = fold$train,
+           n_assessment = length(fold$test))
+    }))
+  }
+
+  if (inherits(cv_object, "rset") && "splits" %in% names(cv_object)) {
+    # Repeated CV has the repeat in `id` and the fold in `id2`
+    id_cols <- grep("^id[0-9]*$", names(cv_object), value = TRUE)
+    ids <- if (length(id_cols) > 0) {
+      do.call(paste, unclass(cv_object)[id_cols])
+    } else {
+      paste0("Fold", seq_along(cv_object$splits))
+    }
+    return(lapply(seq_along(cv_object$splits), function(i) {
+      split <- cv_object$splits[[i]]
+      # rsample stores out_id = NA when the assessment set is the complement
+      n_assessment <- if (is.null(split$out_id) || anyNA(split$out_id)) {
+        nrow(split$data) - length(unique(split$in_id))
+      } else {
+        length(split$out_id)
+      }
+      list(id = ids[i], analysis = split$in_id, n_assessment = n_assessment)
+    }))
+  }
+
+  if (.is_trainControl(cv_object)) {
+    index <- cv_object$index
+    return(lapply(seq_along(index), function(i) {
+      list(id = names(index)[i] %||% paste0("Fold", i), analysis = index[[i]],
+           n_assessment = if (is.null(cv_object$indexOut)) {
+             NA_integer_
+           } else {
+             length(cv_object$indexOut[[i]])
+           })
+    }))
+  }
+
+  warning(sprintf("cv_leakage_report() cannot read folds from class '%s'",
+                  class(cv_object)[1]))
+  list()
 }
 
 
@@ -416,6 +427,11 @@ audit_importance <- function(importance, data, train_idx, test_idx,
     )))
   }
 
+  # With equally large training and test sets the size does not tell which one
+  # was used; the row names do when they were kept.
+  on_test_data <- n_data == n_test &&
+    (n_test != n_train || .rows_are(data, test_idx))
+
   # ===========================================================================
   # Check 2: Method-specific checks
   # ===========================================================================
@@ -425,7 +441,7 @@ audit_importance <- function(importance, data, train_idx, test_idx,
   if (method %in% c("shap", "auto")) {
     # SHAP values should be computed on training data only for model explanation
     # If computing on test data, it's using test information for feature selection
-    if (n_data == n_test) {
+    if (on_test_data) {
       risks <- c(risks, list(.new_risk(
         type = "shap_on_test_data",
         severity = "hard_violation",
@@ -441,7 +457,7 @@ audit_importance <- function(importance, data, train_idx, test_idx,
 
   if (method %in% c("permutation", "auto")) {
     # Permutation importance requires labels - using test labels is leakage
-    if (n_data == n_test) {
+    if (on_test_data) {
       risks <- c(risks, list(.new_risk(
         type = "permutation_on_test_data",
         severity = "hard_violation",
@@ -491,10 +507,10 @@ audit_importance <- function(importance, data, train_idx, test_idx,
   if (length(imp_vals) > 0) {
     # Check for suspiciously uniform importance (might indicate random/meaningless)
     if (length(imp_vals) > 2) {
-      imp_sd <- sd(imp_vals)
-      imp_range <- diff(range(imp_vals))
+      imp_mean <- abs(mean(imp_vals))
 
-      if (imp_range > 0 && imp_sd / imp_range < 0.05) {
+      # Coefficient of variation: spread relative to the typical importance
+      if (imp_mean > 0 && sd(imp_vals) / imp_mean < 0.05) {
         risks <- c(risks, list(.new_risk(
           type = "uniform_importance",
           severity = "soft_inflation",
@@ -525,6 +541,14 @@ audit_importance <- function(importance, data, train_idx, test_idx,
 }
 
 
+#' Do the row names of a data subset name exactly these row positions?
+#' @noRd
+.rows_are <- function(data, idx) {
+  names <- if (length(dim(data)) == 2) rownames(data) else names(data)
+  !is.null(names) && setequal(names, as.character(idx))
+}
+
+
 #' Print CV Leakage Report
 #' @param x A borg_cv_report object.
 #' @param ... Additional arguments (ignored).
@@ -547,7 +571,9 @@ print.borg_cv_report <- function(x, ...) {
   cat(sprintf("CV folds analyzed: %d\n", x$summary$n_folds))
   cat("\n")
 
-  if (x$summary$has_leakage) {
+  if (x$summary$n_folds == 0) {
+    cat("No fold indices found in the object; nothing was checked.\n")
+  } else if (x$summary$has_leakage) {
     cat("--- ISSUES DETECTED ---\n\n")
     for (issue in x$issues) {
       cat(sprintf("[%s] %s\n", issue$severity, issue$description))

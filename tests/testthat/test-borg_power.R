@@ -126,3 +126,16 @@ test_that("borg_power's power_random matches stats::power.t.test analytically", 
     expect_equal(result$power_random, analytic, tolerance = 0.01)
   }
 })
+
+
+test_that("effect_size is an odds ratio for a binary target", {
+  set.seed(1)
+  d <- data.frame(g = rep(1:20, each = 10), y = rbinom(200, 1, 0.5), z = rnorm(200))
+  power_at <- function(target, effect) {
+    borg_power(d, groups = "g", target = target, effect_size = effect)$power_random
+  }
+  expect_equal(power_at("y", 1), 0.05)
+  expect_equal(power_at("y", 3), power_at("z", log(3) * sqrt(3) / pi))
+  expect_equal(power_at("y", 1 / 3), power_at("y", 3))
+  expect_error(power_at("y", -0.5), "odds ratio")
+})

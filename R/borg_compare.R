@@ -39,9 +39,13 @@
 #'   \item{random_cv}{Data frame of metrics from random CV (one row per repeat)}
 #'   \item{blocked_cv}{Data frame of metrics from blocked CV (one row per repeat)}
 #'   \item{summary}{Summary statistics comparing the two approaches}
-#'   \item{inflation}{Estimated metric inflation from using random CV}
+#'   \item{inflation}{List with \code{estimate}, the relative advantage of
+#'     random over blocked CV (positive when random CV looks better), and
+#'     \code{direction}, \code{"inflated"} or \code{"deflated"}: how the random
+#'     CV metric deviates from the blocked one}
 #'   \item{diagnosis}{The BorgDiagnosis object used}
-#'   \item{p_value}{P-value from paired t-test comparing approaches}
+#'   \item{p_value}{P-value from paired t-test comparing approaches,
+#'     \code{NA} when the paired differences have no variance}
 #' }
 #'
 #' @details
@@ -140,6 +144,7 @@ borg_compare_cv <- function(data,
   # Determine metric based on response type
   response <- data[[target]]
   is_classification <- is.factor(response) || is.character(response) ||
+    is.logical(response) ||
     (is.numeric(response) && length(unique(response)) == 2)
 
   if (is.null(metric)) {
@@ -277,21 +282,16 @@ borg_compare_cv <- function(data,
                              conf.int = c(NA_real_, NA_real_))
   )
 
-  # Compute inflation
-  # For error metrics (rmse, mae): inflation = (blocked - random) / blocked
-
-  # For performance metrics (rsq, auc, accuracy): inflation = (random - blocked) / blocked
-  if (metric %in% c("rmse", "mae")) {
-    # Error metrics: random CV shows lower (better) error than reality
-    inflation <- (blocked_mean - random_mean) / blocked_mean
-    inflation_direction <- "deflated"
-    better_is_lower <- TRUE
+  # Inflation: relative advantage of random over blocked CV, positive when
+  # random CV looks better (lower error or higher performance). The direction
+  # says how the random CV metric deviates from the blocked one.
+  advantage <- if (.is_error_metric(metric)) {
+    blocked_mean - random_mean
   } else {
-    # Performance metrics: random CV shows higher (better) performance than reality
-    inflation <- (random_mean - blocked_mean) / blocked_mean
-    inflation_direction <- "inflated"
-    better_is_lower <- FALSE
+    random_mean - blocked_mean
   }
+  inflation <- advantage / abs(blocked_mean)
+  inflation_direction <- if (isTRUE(random_mean < blocked_mean)) "deflated" else "inflated"
 
   summary_df <- data.frame(
     cv_type = c("random", "blocked"),
@@ -361,10 +361,20 @@ evaluate_cv_folds <- function(data, formula, folds, model_fn, predict_fn,
 # Internal: Format comparison summary
 # ===========================================================================
 
+#' Is a lower value of the metric better?
+#' @noRd
+.is_error_metric <- function(metric) metric %in% c("rmse", "mae")
+
+#' Significance stars of a p-value, empty for a missing one
+#' @noRd
+.p_stars <- function(p) {
+  if (is.null(p) || is.na(p)) return("")
+  if (p < 0.001) "***" else if (p < 0.01) "**" else if (p < 0.05) "*" else ""
+}
+
 format_comparison_summary <- function(x) {
   inf <- x$inflation
-  sig <- if (x$p_value < 0.001) "***" else if (x$p_value < 0.01) "**" else
-         if (x$p_value < 0.05) "*" else ""
+  sig <- .p_stars(x$p_value)
 
   paste0(
     "CV Comparison Results\n",
@@ -375,7 +385,9 @@ format_comparison_summary <- function(x) {
     sprintf("\nInflation: %.1f%% %s%s\n",
             abs(inf$estimate) * 100, inf$direction, sig),
     sprintf("p-value: %.4g (paired t-test, n=%d repeats)\n", x$p_value, x$repeats),
-    if (x$p_value < 0.05) {
+    if (is.na(x$p_value)) {
+      "\nNo test possible: the paired differences have no variance.\n"
+    } else if (nzchar(sig)) {
       sprintf("\nRandom CV significantly %ss %s estimates.\n",
               if (inf$direction == "inflated") "inflate" else "deflate",
               inf$metric)
@@ -462,10 +474,10 @@ plot.borg_comparison <- function(x, type = c("boxplot", "density", "paired"), ..
     )
 
     # Add significance indicator
-    if (x$p_value < 0.05) {
+    sig <- .p_stars(x$p_value)
+    if (nzchar(sig)) {
       y_max <- max(combined$metric_value) * 1.05
       graphics::segments(1, y_max, 2, y_max)
-      sig <- if (x$p_value < 0.001) "***" else if (x$p_value < 0.01) "**" else "*"
       graphics::text(1.5, y_max * 1.02, sig, cex = 1.5)
     }
 

@@ -33,10 +33,12 @@ borg_trainControl(
 
 \item{allow_override}{Logical. Allow random CV despite dependencies.}
 
-\item{...}{Additional arguments passed to \code{caret::trainControl()}.}
+\item{...}{Additional arguments passed to \code{caret::trainControl()}.
+Folds given as \code{index} are explicit and are not blocked; check them
+with \code{\link{cv_leakage_report}()}.}
 }
 \value{
-A \code{trainControl} object, potentially modified for blocked CV.
+A \code{trainControl} object.
 }
 \description{
 A guarded version of \code{caret::trainControl()} that validates CV settings

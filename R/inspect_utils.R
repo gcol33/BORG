@@ -2,6 +2,20 @@
 # Single definition - used across multiple files
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
+#' Does a resampling method name draw random folds?
+#'
+#' Covers the caret methods, the rsample constructors and the mlr3 keys.
+#' @noRd
+.is_random_resampling <- function(method) {
+  tolower(method) %in% c(
+    "cv", "repeatedcv", "loocv", "lgocv", "boot", "boot632", "optimism_boot",
+    "boot_all", "adaptive_cv", "adaptive_boot", "adaptive_lgocv",
+    "vfold_cv", "bootstraps", "mc_cv", "loo_cv",
+    "repeated_cv", "loo", "bootstrap", "subsampling", "holdout"
+  )
+}
+
+
 #' Create a risk list entry
 #' @noRd
 .new_risk <- function(type, severity, description,
@@ -163,7 +177,9 @@
     target_train <- target[train_idx]
 
     # Skip constant features/targets (sd = 0 would produce NaN correlation)
-    if (sd(feat_train, na.rm = TRUE) == 0 || sd(target_train, na.rm = TRUE) == 0) next
+    # and those without two observed values (sd = NA)
+    if (!isTRUE(sd(feat_train, na.rm = TRUE) > 0) ||
+        !isTRUE(sd(target_train, na.rm = TRUE) > 0)) next
 
     train_cor <- tryCatch(
       cor(feat_train, target_train, use = "pairwise.complete.obs"),
@@ -222,6 +238,21 @@
     length(object$method) == 1
 
   has_required && valid_method
+}
+
+#' Row keys for exact duplicate detection
+#'
+#' Numeric matrix with one row per observation in which two rows are equal
+#' exactly when the observations agree in every column. Non-numeric columns
+#' are coded by the position of their value among the distinct values.
+#' @noRd
+.row_key_matrix <- function(data) {
+  key <- function(x) {
+    if (is.numeric(x)) return(unname(as.matrix(x)))
+    if (length(dim(x)) == 2) return(.row_key_matrix(as.data.frame(x)))
+    matrix(as.numeric(match(x, unique(x))), ncol = 1)
+  }
+  do.call(cbind, lapply(as.list(data), key))
 }
 
 #' Check if stored parameters diverge from train-only recomputed values

@@ -379,9 +379,8 @@ test_that("borg_assimilate handles unknown risk type", {
 
   expect_no_error(result <- borg_assimilate(workflow, risks = fake_risk))
 
-  # Unknown risk type is neither in rewritable_types nor unfixable_types,
-  # so the switch returns NULL and it gets skipped entirely. It won't
-  # appear in fixed or unfixable.
+  # A hard violation without a rewriter is reported as unfixable
+  expect_equal(result$unfixable, "unknown_risk_xyz")
   expect_true(is.list(result))
   expect_s4_class(result$report, "BorgRisk")
   # The unknown type should NOT appear in fixed (it wasn't rewritten)
@@ -528,4 +527,64 @@ test_that("borg_assimilate handles empty risks (clean workflow)", {
   # Post-rewrite report should still be valid
   expect_s4_class(result$report, "BorgRisk")
   expect_true(result$report@is_valid)
+})
+
+
+test_that("borg_assimilate() refits a prepped recipe", {
+  skip_if_not_installed("recipes")
+  set.seed(1)
+  d <- data.frame(y = rnorm(100), x1 = rlnorm(100, 2), x2 = rlnorm(100))
+  rec <- recipes::recipe(y ~ ., d) |>
+    recipes::step_log(recipes::all_predictors()) |>
+    recipes::step_normalize(recipes::all_predictors()) |>
+    recipes::prep(d)
+  result <- borg_assimilate(list(data = d, train_idx = 1:70, test_idx = 71:100,
+                                 preprocess = rec))
+  expect_equal(result$fixed, "preprocessing_leak")
+  expect_true(result$report@is_valid)
+})
+
+test_that("borg_assimilate() keeps the settings and columns of a PCA", {
+  set.seed(1)
+  d <- data.frame(y = rnorm(100), x1 = rnorm(100, sd = 5), x2 = rnorm(100))
+  wf <- list(data = d, train_idx = 1:70, test_idx = 71:100,
+             preprocess = prcomp(d[, c("x1", "x2")]))
+  refit <- borg_assimilate(wf)$workflow$preprocess
+  expect_equal(refit$rotation, prcomp(d[1:70, c("x1", "x2")])$rotation)
+  expect_false(refit$scale)
+
+  # Every object of a list is refitted
+  wf$preprocess <- list(prcomp(d["x1"]), prcomp(d["x2"]))
+  result <- borg_assimilate(wf)
+  expect_true(result$report@is_valid)
+  expect_equal(result$workflow$preprocess[[2]]$center, colMeans(d[1:70, "x2", drop = FALSE]))
+})
+
+test_that("borg_assimilate() refits caret PCA and scale() output", {
+  set.seed(1)
+  d <- data.frame(y = rnorm(100), x1 = rnorm(100, sd = 5), x2 = rnorm(100))
+  wf <- list(data = d, train_idx = 1:70, test_idx = 71:100,
+             preprocess = scale(d[, c("x1", "x2")], scale = FALSE))
+  result <- borg_assimilate(wf)
+  expect_true(result$report@is_valid)
+  expect_null(attr(result$workflow$preprocess, "scaled:scale"))
+
+  skip_if_not_installed("caret")
+  wf$data$x3 <- d$x3 <- rnorm(100)
+  wf$preprocess <- caret::preProcess(d[, c("x1", "x2", "x3")], method = "pca", pcaComp = 2)
+  result <- borg_assimilate(wf)
+  expect_true(result$report@is_valid)
+  expect_equal(ncol(result$workflow$preprocess$rotation), 2)
+  expect_equal(rownames(result$workflow$preprocess$rotation), c("x1", "x2", "x3"))
+})
+
+test_that("borg_assimilate() accepts the documented fix categories", {
+  set.seed(1)
+  d <- data.frame(x1 = rnorm(100, sd = 5), x2 = rnorm(100))
+  wf <- list(data = d, train_idx = 1:70, test_idx = 71:100, preprocess = prcomp(d))
+  expect_equal(borg_assimilate(wf, fix = "preprocessing")$fixed, "preprocessing_leak")
+  expect_equal(borg_assimilate(wf, fix = "preprocessing_leak")$fixed, "preprocessing_leak")
+  expect_equal(borg_assimilate(wf, fix = c("thresholds", "preprocessing"))$fixed,
+               "preprocessing_leak")
+  expect_length(borg_assimilate(wf, fix = "thresholds")$fixed, 0)
 })

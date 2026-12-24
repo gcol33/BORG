@@ -494,3 +494,42 @@ test_that("summary respects include_citation option", {
   output_without <- capture.output(text_without <- summary(diagnosis, include_citation = FALSE))
   expect_false(grepl("BORG package", text_without))
 })
+
+
+test_that("a comparison without variance prints and plots", {
+  set.seed(1)
+  d <- data.frame(site = rep(1:10, each = 10), x = rnorm(100), y = rnorm(100))
+  comparison <- borg_compare_cv(
+    d, y ~ x, groups = "site", repeats = 1, metric = "mae", verbose = FALSE
+  )
+  expect_true(is.na(comparison$p_value))
+  expect_output(print(comparison), "No test possible")
+  expect_no_error(plot(comparison))
+  expect_match(generate_methods_text(comparison$diagnosis, comparison), "p = NA")
+  skip_if_not_installed("ggplot2")
+  expect_s3_class(ggplot2::autoplot(comparison), "ggplot")
+})
+
+test_that("direction and sign of the inflation follow the measured means", {
+  set.seed(1)
+  d <- data.frame(site = rep(1:10, each = 10), x = rnorm(100), y = rnorm(100))
+  comparison <- function(metric, random, blocked) {
+    # Predictions that score differently depending on the fold type cannot be
+    # built from outside, so the fold evaluation is replaced
+    values <- rep(c(random, blocked), 3) + rnorm(6, sd = 1e-3)
+    i <- 0
+    local_mocked_bindings(evaluate_cv_folds = function(...) {
+      i <<- i + 1
+      list(mean = values[i], sd = 0, values = values[i])
+    })
+    borg_compare_cv(d, y ~ x, groups = "site", repeats = 3, metric = metric,
+                    verbose = FALSE)$inflation
+  }
+  rmse_worse <- comparison("rmse", random = 2, blocked = 1)
+  expect_equal(rmse_worse$direction, "inflated")
+  expect_lt(rmse_worse$estimate, 0)
+
+  rsq_negative <- comparison("rsq", random = 0.3, blocked = -0.2)
+  expect_equal(rsq_negative$direction, "inflated")
+  expect_gt(rsq_negative$estimate, 0)
+})

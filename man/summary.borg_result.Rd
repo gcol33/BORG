@@ -7,7 +7,7 @@
 \method{summary}{borg_result}(
   object,
   comparison = NULL,
-  v = 5,
+  v = NULL,
   style = c("apa", "nature", "ecology"),
   include_citation = TRUE,
   ...
@@ -18,9 +18,11 @@
 
 \item{comparison}{Optional. A \code{borg_comparison} object.}
 
-\item{v}{Integer. Number of CV folds. Default: 5.}
+\item{v}{Integer. Number of CV folds. Default: the number of folds per
+repeat in \code{object}.}
 
-\item{style}{Character. Citation style.}
+\item{style}{Character. Notation of p-values, see
+\code{\link{summary.BorgDiagnosis}}.}
 
 \item{include_citation}{Logical. Include BORG citation.}
 

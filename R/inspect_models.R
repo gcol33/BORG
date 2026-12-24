@@ -7,38 +7,75 @@
 
   if (is.null(train_idx)) return(risks)
 
-  # Check 1: Model was fitted on correct number of observations
-  n_model <- length(object$fitted.values)
-  n_expected <- length(train_idx)
-  risks <- c(risks, .check_train_scope(n_model, train_idx, test_idx, "lm"))
+  # Check 1: Model was fitted on correct number of observations. Rows dropped
+  # for missing values were still part of the data handed to the model.
+  n_model <- NROW(object$fitted.values) + length(object$na.action)
+  risks <- c(risks, .check_model_size(n_model, train_idx, test_idx, "lm"))
 
   # Check 2: If we have the original data, verify row alignment
- if (!is.null(data) && n_model == n_expected) {
-    # Get model's training data from model frame
-    model_data <- tryCatch(model.frame(object), error = function(e) NULL)
-
-    if (!is.null(model_data) && nrow(model_data) == n_expected) {
-      # Compare row names if available
-      model_rows <- as.integer(rownames(model_data))
-      if (!any(is.na(model_rows))) {
-        unexpected <- setdiff(model_rows, train_idx)
-        if (length(unexpected) > 0) {
-          risks <- c(risks, list(.new_risk(
-            type = "model_data_leak",
-            severity = "hard_violation",
-            description = sprintf(
-              "Model was fitted on rows not in training set (%d unexpected rows)",
-              length(unexpected)
-            ),
-            affected_indices = unexpected,
-            source_object = "lm"
-          )))
-        }
-      }
+  if (!is.null(data) && n_model <= length(train_idx)) {
+    unexpected <- .model_rows_outside_train(object, data, train_idx)
+    if (length(unexpected) > 0) {
+      risks <- c(risks, list(.new_risk(
+        type = "model_data_leak",
+        severity = "hard_violation",
+        description = sprintf(
+          "Model was fitted on rows not in training set (%d unexpected rows)",
+          length(unexpected)
+        ),
+        affected_indices = unexpected,
+        source_object = "lm"
+      )))
     }
   }
 
   risks
+}
+
+#' Compare the number of rows a model was fitted on with the training set
+#'
+#' More rows than the training set means data from outside it; fewer rows
+#' means that part of the training data was left out.
+#' @noRd
+.check_model_size <- function(n_model, train_idx, test_idx, label) {
+  .check_train_scope(
+    n_model, train_idx, test_idx, label,
+    severity_under = "soft_inflation",
+    describe_under = function(label, n, expected) sprintf(
+      "%s was fitted on %d observations, but the training set has %d. Some training rows were not used.",
+      label, n, expected
+    ),
+    affected_indices_under = integer(0)
+  )
+}
+
+#' Rows of \code{data} a model was fitted on that are not training rows
+#'
+#' The row names of the model frame are positions in \code{data} only when the
+#' training subset kept them (tibbles and data.tables renumber their rows), so
+#' they count as positions only if the values at those rows of \code{data} are
+#' the values in the model frame.
+#' @noRd
+.model_rows_outside_train <- function(object, data, train_idx) {
+  frame <- tryCatch(stats::model.frame(object), error = function(e) NULL)
+  if (is.null(frame)) return(integer(0))
+
+  rows <- suppressWarnings(as.integer(rownames(frame)))
+  if (anyNA(rows) || any(rows < 1 | rows > nrow(data))) return(integer(0))
+  unexpected <- setdiff(rows, train_idx)
+  if (length(unexpected) == 0) return(integer(0))
+
+  at_rows <- tryCatch(
+    stats::model.frame(stats::terms(object), data = data[rows, , drop = FALSE],
+                       na.action = stats::na.pass),
+    error = function(e) NULL
+  )
+  if (is.null(at_rows)) return(integer(0))
+  vars <- intersect(names(frame), names(at_rows))
+  same <- vapply(vars, function(v) {
+    isTRUE(all.equal(frame[[v]], at_rows[[v]], check.attributes = FALSE))
+  }, logical(1))
+  if (length(vars) > 0 && all(same)) unexpected else integer(0)
 }
 
 #' @noRd
@@ -63,7 +100,7 @@
   # Check 1: Number of training observations
   n_model <- object$num.samples
   n_expected <- length(train_idx)
-  risks <- c(risks, .check_train_scope(n_model, train_idx, test_idx, "ranger"))
+  risks <- c(risks, .check_model_size(n_model, train_idx, test_idx, "ranger"))
 
   # Check 2: OOB predictions should not exist for test indices
   # (if model stored predictions)
@@ -205,8 +242,11 @@
   # Check both components
 
   # Check 1: Preprocessor (recipe)
-  if (!is.null(object$pre$actions$recipe$recipe)) {
-    recipe_obj <- object$pre$actions$recipe$recipe
+  # The estimated recipe of a fitted workflow is held by the mold; the action
+  # keeps the unestimated specification
+  recipe_obj <- object$pre$mold$blueprint$recipe %||%
+    object$pre$actions$recipe$recipe
+  if (!is.null(recipe_obj)) {
     if (inherits(recipe_obj, "recipe")) {
       recipe_risks <- .inspect_recipe(recipe_obj, train_idx, test_idx, data, ...)
       for (i in seq_along(recipe_risks)) {

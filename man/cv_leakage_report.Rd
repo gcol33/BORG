@@ -7,7 +7,10 @@
 cv_leakage_report(cv_object, train_idx, test_idx)
 }
 \arguments{
-\item{cv_object}{A cross-validation object (trainControl, vfold_cv, etc.).}
+\item{cv_object}{A cross-validation object: a \code{borg_cv} object, an
+rsample \code{rset} (e.g. from \code{vfold_cv()}), or a caret
+\code{trainControl} with \code{index} set. Other classes give a warning
+and an empty report.}
 
 \item{train_idx}{Integer vector of training indices.}
 

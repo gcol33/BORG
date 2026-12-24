@@ -20,6 +20,13 @@ A named list with:
 Converts BORG CV folds to the partition format expected by ENMeval's
 \code{ENMevaluate()} function (a vector of fold assignments).
 }
+\details{
+ENMeval trains each model on all points outside the withheld group. Folds
+in which some points are in neither set (spatial buffers, embargoes,
+temporal designs) cannot be written as a group vector; the function then
+warns, because ENMeval would train on the excluded points. Points that are
+in no test set are put into group 1.
+}
 \examples{
 set.seed(42)
 d <- data.frame(x = runif(100), y = runif(100), z = rnorm(100))

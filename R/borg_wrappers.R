@@ -245,18 +245,8 @@ borg_group_vfold_cv <- function(data,
   }
 
 
-  # Proceed with group_vfold_cv
-  # Use non-standard evaluation without rlang
-  call <- match.call(expand.dots = FALSE)
-  call[[1]] <- quote(rsample::group_vfold_cv)
-  call$coords <- NULL
-  call$time <- NULL
-  call$target <- NULL
-  call$data <- quote(data)
-  call$group <- as.name(group)
-  call$v <- v
-  call$balance <- balance
-  eval(call, parent.frame())
+  rsample::group_vfold_cv(data, group = tidyselect::all_of(group), v = v,
+                          balance = balance, ...)
 }
 
 
@@ -278,8 +268,9 @@ borg_group_vfold_cv <- function(data,
 #'
 #' @details
 #' When \code{time} is specified, this function ensures the split respects
-#' temporal ordering (training data comes before test data). For spatial data,
-#' it warns if random splitting may cause issues.
+#' temporal ordering (training data comes before test data). With
+#' \code{coords} or \code{groups}, a warning is given when the diagnosis finds
+#' a dependency that a random split would break.
 #'
 #' @examples
 #' \donttest{
@@ -320,6 +311,10 @@ borg_initial_split <- function(data,
     n_train <- floor(n * prop)
 
     # Create indices based on temporal order
+    if (n_train < 1 || n_train >= n) {
+      stop(sprintf("prop = %s leaves an empty training or test set for %d rows",
+                   format(prop), n))
+    }
     train_idx <- time_order[1:n_train]
     test_idx <- time_order[(n_train + 1):n]
 
@@ -336,8 +331,8 @@ borg_initial_split <- function(data,
     return(split)
   }
 
-  # Check for spatial dependencies
-  if (!is.null(coords)) {
+  # Check for dependencies that a random split ignores
+  if (!is.null(coords) || !is.null(groups)) {
     diagnosis <- borg_diagnose(
       data = data,
       coords = coords,
@@ -346,18 +341,21 @@ borg_initial_split <- function(data,
       verbose = FALSE
     )
 
-    if (diagnosis@dependency_type == "spatial" && diagnosis@severity != "none") {
+    if (diagnosis@dependency_type != "none" && diagnosis@severity != "none") {
+      type <- diagnosis@dependency_type
       warning(sprintf(
         paste0(
-          "BORG WARNING: Spatial dependency detected. Random initial_split() may cause leakage.\n",
-          "Consider using spatial blocking via borg_cv() instead."
-        )
+          "BORG WARNING: %s dependency detected. Random initial_split() may cause leakage.\n",
+          "Consider borg_cv() with strategy '%s' instead."
+        ),
+        paste0(toupper(substr(type, 1, 1)), substr(type, 2, nchar(type))),
+        diagnosis@recommended_cv
       ))
     }
   }
 
   # Standard split
- .rsample_initial_split(data, prop = prop, strata = strata, ...)
+  .rsample_initial_split(data, prop = prop, strata = strata, ...)
 }
 
 
@@ -379,8 +377,10 @@ borg_initial_split <- function(data,
 #' @param target Character. Target variable.
 #' @param allow_override Logical. Allow random CV despite dependencies.
 #' @param ... Additional arguments passed to \code{caret::trainControl()}.
+#'   Folds given as \code{index} are explicit and are not blocked; check them
+#'   with \code{\link{cv_leakage_report}()}.
 #'
-#' @return A \code{trainControl} object, potentially modified for blocked CV.
+#' @return A \code{trainControl} object.
 #'
 #' @examples
 #' \donttest{
@@ -427,9 +427,9 @@ borg_trainControl <- function(data,
     verbose = FALSE
   )
 
-  # If random CV methods with dependencies
-  random_methods <- c("cv", "repeatedcv", "boot", "boot632", "optimism_boot", "LOOCV")
-  if (method %in% random_methods &&
+  # Folds passed through `index` are explicit, so `method` draws nothing
+  random_folds <- .is_random_resampling(method) && !"index" %in% ...names()
+  if (random_folds &&
       diagnosis@dependency_type != "none" &&
       diagnosis@severity != "none") {
 
@@ -439,7 +439,7 @@ borg_trainControl <- function(data,
           "BORG BLOCKED: %s dependency detected with method='%s'.\n",
           "Random resampling would inflate metrics by ~%.0f%%.\n\n",
           "Use borg_cv(data, ..., output = 'caret') to generate valid folds,\n",
-          "then pass them via trainControl(method = 'cv', index = folds)"
+          "then pass them via borg_trainControl(data, method = 'cv', index = folds)"
         ),
         diagnosis@dependency_type,
         method,
@@ -566,8 +566,14 @@ print.borg_rset <- function(x, ...) {
 #' @return Invisible NULL. Called for side effect.
 #'
 #' @details
-#' This function uses R's trace mechanism to add BORG checks to framework
-#' functions. The hooks are session-specific and do not persist.
+#' This function uses R's trace mechanism to add BORG checks to
+#' \code{rsample::vfold_cv()}, \code{caret::trainControl()} and
+#' \code{mlr3::rsmp()}. The hooks are session-specific and do not persist.
+#' They run when \code{options(borg.auto_check = TRUE)} is set and
+#' \code{borg.check_data} holds the data, together with at least one of
+#' \code{borg.check_coords}, \code{borg.check_time} and
+#' \code{borg.check_groups}. For caret and mlr3 only random resampling
+#' methods are checked.
 #'
 #' To remove hooks, use \code{borg_unregister_hooks()}.
 #'
@@ -581,10 +587,12 @@ print.borg_rset <- function(x, ...) {
 #'   spatial_data <- data.frame(
 #'     lon = runif(50), lat = runif(50), response = rnorm(50)
 #'   )
-#'   options(borg.check_data = spatial_data)
-#'   options(borg.check_coords = c("lon", "lat"))
+#'   old <- options(borg.auto_check = TRUE,
+#'                  borg.check_data = spatial_data,
+#'                  borg.check_coords = c("lon", "lat"))
 #'
 #'   # Remove hooks
+#'   options(old)
 #'   borg_unregister_hooks()
 #' }
 #' }
@@ -597,49 +605,13 @@ borg_register_hooks <- function(frameworks = c("rsample", "caret", "mlr3"),
   frameworks <- match.arg(frameworks, several.ok = TRUE)
 
   registered <- character(0)
-
-  # Note: This is experimental and may not work in all environments
-  # The safer approach is to use borg_vfold_cv() etc. directly
-
-  if ("rsample" %in% frameworks && requireNamespace("rsample", quietly = TRUE)) {
-    # Create hook function
-    hook_fn <- function() {
-      # Check if BORG checking is enabled and data is set
-      if (isTRUE(getOption("borg.auto_check")) &&
-          !is.null(getOption("borg.check_data"))) {
-
-        data <- getOption("borg.check_data")
-        coords <- getOption("borg.check_coords")
-        time <- getOption("borg.check_time")
-        groups <- getOption("borg.check_groups")
-
-        if (!is.null(coords) || !is.null(time) || !is.null(groups)) {
-          diagnosis <- borg_diagnose(data, coords = coords, time = time,
-                                     groups = groups, verbose = FALSE)
-
-          if (diagnosis@dependency_type != "none" && diagnosis@severity != "none") {
-            msg <- sprintf(
-              "BORG: %s dependency detected. Consider using borg_cv() instead.",
-              diagnosis@dependency_type
-            )
-
-            if (action == "error") {
-              stop(msg)
-            } else if (action == "warn") {
-              warning(msg)
-            } else {
-              message(msg)
-            }
-          }
-        }
-      }
-    }
-
-    # Add trace
+  for (hook in .borg_hooks()[frameworks]) {
+    if (!requireNamespace(hook$package, quietly = TRUE)) next
     suppressMessages(
-      trace(rsample::vfold_cv, hook_fn, print = FALSE, where = asNamespace("rsample"))
+      trace(hook$fun, .hook_tracer(hook$method_arg, action), print = FALSE,
+            where = asNamespace(hook$package))
     )
-    registered <- c(registered, "rsample::vfold_cv")
+    registered <- c(registered, paste0(hook$package, "::", hook$fun))
   }
 
   if (length(registered) > 0) {
@@ -661,14 +633,11 @@ borg_register_hooks <- function(frameworks = c("rsample", "caret", "mlr3"),
 #'
 #' @export
 borg_unregister_hooks <- function() {
-  # Remove traces
-  if (requireNamespace("rsample", quietly = TRUE)) {
-    suppressMessages(try(untrace(rsample::vfold_cv, where = asNamespace("rsample")), silent = TRUE))
-  }
-
-  # Clear stored originals
-  if (exists(".borg_env")) {
-    rm(list = ls(.borg_env), envir = .borg_env)
+  for (hook in .borg_hooks()) {
+    if (!requireNamespace(hook$package, quietly = TRUE)) next
+    suppressMessages(try(
+      untrace(hook$fun, where = asNamespace(hook$package)), silent = TRUE
+    ))
   }
 
   message("BORG hooks removed.")
@@ -676,8 +645,56 @@ borg_unregister_hooks <- function() {
 }
 
 
-# Environment for storing hook state
-.borg_env <- new.env(parent = emptyenv())
+#' Framework functions that borg_register_hooks() traces
+#'
+#' \code{method_arg} names the argument holding the resampling method;
+#' \code{NULL} means every call draws random folds.
+#' @noRd
+.borg_hooks <- function() {
+  list(
+    rsample = list(package = "rsample", fun = "vfold_cv", method_arg = NULL),
+    caret = list(package = "caret", fun = "trainControl", method_arg = "method"),
+    mlr3 = list(package = "mlr3", fun = "rsmp", method_arg = ".key")
+  )
+}
+
+
+#' Tracer that diagnoses the data registered in options()
+#' @noRd
+.hook_tracer <- function(method_arg, action) {
+  force(method_arg)
+  signal <- switch(action,
+    error = function(msg) stop(msg, call. = FALSE),
+    warn = function(msg) warning(msg, call. = FALSE),
+    message = function(msg) message(msg)
+  )
+
+  function() {
+    data <- getOption("borg.check_data")
+    if (!isTRUE(getOption("borg.auto_check")) || is.null(data)) return(invisible())
+
+    if (!is.null(method_arg)) {
+      method <- tryCatch(get(method_arg, envir = parent.frame()),
+                         error = function(e) "")
+      if (!.is_random_resampling(method)) return(invisible())
+    }
+
+    coords <- getOption("borg.check_coords")
+    time <- getOption("borg.check_time")
+    groups <- getOption("borg.check_groups")
+    if (is.null(coords) && is.null(time) && is.null(groups)) return(invisible())
+
+    diagnosis <- borg_diagnose(data, coords = coords, time = time,
+                               groups = groups, verbose = FALSE)
+    if (diagnosis@dependency_type != "none" && diagnosis@severity != "none") {
+      signal(sprintf(
+        "BORG: %s dependency detected. Consider using borg_cv() instead.",
+        diagnosis@dependency_type
+      ))
+    }
+    invisible()
+  }
+}
 
 
 # ===========================================================================

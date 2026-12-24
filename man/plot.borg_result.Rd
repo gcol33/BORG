@@ -25,7 +25,8 @@
 \item{fold}{Integer. Which fold to plot (for split visualization). Default: 1.}
 
 \item{data}{Optional data frame supplying coordinates for
-\code{type = "spatial"} when the folds carry no spatial metadata.}
+\code{type = "spatial"} when the folds carry no spatial metadata, and the
+columns named by \code{time} and \code{groups}.}
 
 \item{coords}{Character vector of length 2 naming the coordinate columns in
 \code{data}, used with \code{type = "spatial"}.}

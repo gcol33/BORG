@@ -41,8 +41,9 @@ temporal ordering when time structure is specified.
 }
 \details{
 When \code{time} is specified, this function ensures the split respects
-temporal ordering (training data comes before test data). For spatial data,
-it warns if random splitting may cause issues.
+temporal ordering (training data comes before test data). With
+\code{coords} or \code{groups}, a warning is given when the diagnosis finds
+a dependency that a random split would break.
 }
 \examples{
 \donttest{

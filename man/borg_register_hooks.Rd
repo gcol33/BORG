@@ -24,8 +24,14 @@ Registers BORG validation hooks that automatically check data dependencies
 when using common ML framework functions. This is an experimental feature.
 }
 \details{
-This function uses R's trace mechanism to add BORG checks to framework
-functions. The hooks are session-specific and do not persist.
+This function uses R's trace mechanism to add BORG checks to
+\code{rsample::vfold_cv()}, \code{caret::trainControl()} and
+\code{mlr3::rsmp()}. The hooks are session-specific and do not persist.
+They run when \code{options(borg.auto_check = TRUE)} is set and
+\code{borg.check_data} holds the data, together with at least one of
+\code{borg.check_coords}, \code{borg.check_time} and
+\code{borg.check_groups}. For caret and mlr3 only random resampling
+methods are checked.
 
 To remove hooks, use \code{borg_unregister_hooks()}.
 }
@@ -39,10 +45,12 @@ if (requireNamespace("rsample", quietly = TRUE)) {
   spatial_data <- data.frame(
     lon = runif(50), lat = runif(50), response = rnorm(50)
   )
-  options(borg.check_data = spatial_data)
-  options(borg.check_coords = c("lon", "lat"))
+  old <- options(borg.auto_check = TRUE,
+                 borg.check_data = spatial_data,
+                 borg.check_coords = c("lon", "lat"))
 
   # Remove hooks
+  options(old)
   borg_unregister_hooks()
 }
 }

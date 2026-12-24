@@ -35,9 +35,12 @@ automatically from the other arguments.}
 
 \item{power}{Target power. Default: 0.80.}
 
-\item{effect_size}{Numeric. Expected effect size (Cohen's d for
-continuous, OR for binary). If NULL, reports minimum detectable
-effect size instead.}
+\item{effect_size}{Numeric. Expected effect size: Cohen's d for a
+continuous \code{target}, odds ratio for a binary one (two distinct
+values). An odds ratio is converted to
+\eqn{d = \ln(OR) \sqrt{3} / \pi} (Chinn, 2000). If NULL, reports minimum
+detectable effect size instead. Minimum detectable effects are always
+given as d.}
 
 \item{verbose}{Logical. Print progress messages. Default: FALSE.}
 }
@@ -91,6 +94,11 @@ clustered_data <- data.frame(
 pw <- borg_power(clustered_data, groups = "site", target = "value")
 print(pw)
 
+}
+\references{
+Chinn, S. (2000). A simple method for converting an odds ratio to effect
+size for use in meta-analysis. \emph{Statistics in Medicine}, 19(22),
+3127-3131.
 }
 \seealso{
 \code{\link{borg_diagnose}}, \code{\link{borg_cv}}

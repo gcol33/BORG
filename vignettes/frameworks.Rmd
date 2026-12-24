@@ -539,10 +539,11 @@ partition.
 
 ### biomod2
 
-biomod2 expects a `DataSplitTable`, a logical matrix where each column is a
+biomod2 expects a user-defined cross-validation table, a logical matrix where each column is a
 CV run and each row is an observation. Values are `TRUE` for calibration
 (training) and `FALSE` for validation (testing). `borg_to_biomod2()`
-produces exactly this format.
+produces this format, with the column names (`_allData_RUN1`, ...) that biomod2
+requires.
 
 ```{r biomod2-example}
 set.seed(42)
@@ -556,7 +557,7 @@ head(split_table)
 ```
 
 In a biomod2 workflow, pass this table to `BIOMOD_Modeling()` via the
-`data.split.table` argument:
+`CV.user.table` argument:
 
 ```{r biomod2-workflow, eval = FALSE}
 library(biomod2)
@@ -568,14 +569,13 @@ bm_data <- BIOMOD_FormatingData(
   resp.name = "species"
 )
 
-bm_options <- BIOMOD_ModelingOptions()
-
 bm_models <- BIOMOD_Modeling(
   bm.format = bm_data,
   modeling.id = "borg_blocked",
   models = c("GLM", "RF", "MAXENT"),
-  bm.options = bm_options,
-  data.split.table = split_table,
+  CV.strategy = "user.defined",
+  CV.user.table = split_table,
+  CV.do.full.models = FALSE,
   metric.eval = c("TSS", "ROC")
 )
 ```

@@ -81,16 +81,7 @@ borg_rset <- function(data = NULL, folds = NULL, cv_obj = NULL) {
   class(rset) <- c("borg_rset", "rset", "tbl_df", "tbl", "data.frame")
 
   # rsample expects these attributes
-  attr(rset, "fingerprint") <- paste0("borg_", substr(digest_simple(data), 1, 8))
+  attr(rset, "fingerprint") <- paste0("borg_", .hash_object(data))
 
   rset
-}
-
-
-#' @noRd
-digest_simple <- function(x) {
-  # Lightweight fingerprint without requiring digest package
-  raw <- paste(dim(x), collapse = "_")
-  vals <- paste(utils::head(unlist(x), 20), collapse = "_")
-  paste0(nchar(raw), "_", nchar(vals))
 }

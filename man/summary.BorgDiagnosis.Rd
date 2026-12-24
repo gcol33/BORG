@@ -21,8 +21,9 @@
 
 \item{v}{Integer. Number of CV folds used. Default: 5.}
 
-\item{style}{Character. Citation style: \code{"apa"} (default),
-\code{"nature"}, \code{"ecology"}.}
+\item{style}{Character. Notation of p-values: \code{"apa"} (default) writes
+\code{p = .03} (no leading zero), \code{"nature"} and \code{"ecology"}
+write \code{P = 0.03}.}
 
 \item{include_citation}{Logical. Include BORG package citation. Default: TRUE.}
 

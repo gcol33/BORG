@@ -382,3 +382,53 @@ test_that("print.borg_cv_report handles overlap in summary", {
   output <- capture.output(print(report))
   expect_true(any(grepl("overlap", output, ignore.case = TRUE)))
 })
+
+
+test_that("cv_leakage_report() reports every fold of repeated CV", {
+  skip_if_not_installed("rsample")
+  folds <- rsample::vfold_cv(data.frame(x = 1:70), v = 5, repeats = 2)
+  report <- cv_leakage_report(folds, 1:70, 71:100)
+  expect_equal(report$summary$n_folds, 10)
+  expect_true(all(vapply(report$folds, function(f) f$n_assessment, 1) == 14))
+})
+
+test_that("cv_leakage_report() reads borg_cv objects", {
+  d <- data.frame(g = rep(1:10, each = 10), y = rnorm(100))
+  cv <- borg_cv(d, groups = "g", target = "y", strategy = "group_fold")
+  report <- cv_leakage_report(cv, 1:70, 71:100)
+  expect_equal(report$summary$n_folds, 5)
+  expect_true(report$summary$has_leakage)
+})
+
+test_that("cv_leakage_report() does not call unchecked folds clean", {
+  expect_warning(report <- cv_leakage_report(list(1:3), 1:70, 71:100), "cannot read")
+  expect_output(print(report), "nothing was checked")
+
+  skip_if_not_installed("caret")
+  report <- cv_leakage_report(caret::trainControl(method = "cv"), 1:70, 71:100)
+  expect_output(print(report), "nothing was checked")
+})
+
+test_that("audit_importance() tells equally large training and test sets apart", {
+  d <- data.frame(y = rnorm(100), x = rnorm(100))
+  importance <- c(a = 1, b = 3)
+  expect_true(audit_importance(importance, d[1:50, ], 1:50, 51:100)@is_valid)
+  expect_false(audit_importance(importance, d[51:100, ], 1:50, 51:100)@is_valid)
+})
+
+test_that("one dominant feature is not uniform importance", {
+  d <- data.frame(y = rnorm(100), x = rnorm(100))
+  uniform <- function(importance) {
+    result <- audit_importance(importance, d[1:70, ], 1:70, 71:100)
+    "uniform_importance" %in% vapply(result@risks, function(r) r$type, "")
+  }
+  expect_false(uniform(c(100, rep(0.01, 600))))
+  expect_true(uniform(c(1, 1.001, 0.999, 1.002)))
+})
+
+test_that("audit_predictions() handles constant and character predictions", {
+  expect_no_warning(audit_predictions(rep(1, 30), 1:70, 71:100, actual = rnorm(30)))
+  labels <- rep(c("a", "b"), 15)
+  result <- audit_predictions(labels, 1:70, 71:100, actual = labels)
+  expect_equal(result@risks[[1]]$type, "suspiciously_high_accuracy")
+})

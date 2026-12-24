@@ -19,10 +19,15 @@ inflation estimates.}
 \value{
 A \code{borg_certificate} object containing:
 \itemize{
-\item \code{meta}: Package version, R version, timestamp
-\item \code{data}: Data characteristics and hash
+\item \code{meta}: Package version, R version, timestamp and
+\code{validation_passed}: \code{TRUE} when the CV respects the diagnosed
+dependency (or none was found), \code{FALSE} when \code{cv} uses random
+folds despite a dependency, \code{NA} when a dependency was found and no
+\code{cv} was supplied
+\item \code{data}: Data characteristics and MD5 hash of the data
 \item \code{diagnosis}: Dependency type, severity, recommended CV
-\item \code{cv_strategy}: CV type and fold count
+\item \code{cv_strategy}: CV type and fold count of \code{cv}, or the
+recommended type when \code{cv} is not supplied
 \item \code{inflation}: Theoretical and empirical estimates
 }
 }

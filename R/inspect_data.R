@@ -22,20 +22,10 @@
       return(risks)
     }
 
-    # Check for duplicate rows using C++ backend if available
-    # Get numeric columns for comparison
-    numeric_cols <- vapply(object, is.numeric, logical(1))
+    if (ncol(object) > 0) {
+      dup_result <- checkDuplicateRows(.row_key_matrix(object), train_idx, test_idx)
 
-    if (any(numeric_cols)) {
-      # Use C++ backend for numeric data
-      numeric_data <- as.matrix(object[, numeric_cols, drop = FALSE])
-
-      dup_result <- tryCatch(
-        checkDuplicateRows(numeric_data, train_idx, test_idx),
-        error = function(e) NULL
-      )
-
-      if (!is.null(dup_result) && dup_result$has_duplicates) {
+      if (dup_result$has_duplicates) {
         risks <- c(risks, list(.new_risk(
           type = "duplicate_rows",
           severity = "hard_violation",
@@ -44,27 +34,6 @@
             dup_result$n_duplicates
           ),
           affected_indices = dup_result$duplicate_indices,
-          source_object = "data.frame"
-        )))
-      }
-    } else {
-      # Fallback to R-based comparison for non-numeric data
-      train_data <- object[train_idx, , drop = FALSE]
-      test_data <- object[test_idx, , drop = FALSE]
-
-      train_hashes <- apply(train_data, 1, function(r) paste(r, collapse = "|"))
-      test_hashes <- apply(test_data, 1, function(r) paste(r, collapse = "|"))
-
-      duplicates <- which(test_hashes %in% train_hashes)
-      if (length(duplicates) > 0) {
-        risks <- c(risks, list(.new_risk(
-          type = "duplicate_rows",
-          severity = "hard_violation",
-          description = sprintf(
-            "Test set contains %d rows identical to training rows (memorization risk)",
-            length(duplicates)
-          ),
-          affected_indices = test_idx[duplicates],
           source_object = "data.frame"
         )))
       }

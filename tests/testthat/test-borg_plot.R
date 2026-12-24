@@ -71,3 +71,39 @@ test_that("plot.borg_comparison works", {
   expect_silent(plot(comparison, type = "density"))
   expect_silent(plot(comparison, type = "paired"))
 })
+
+
+test_that("time and groups can be column names", {
+  d <- data.frame(date = as.Date("2020-01-01") + 0:99, y = cumsum(rnorm(100)),
+                  site = rep(letters[1:10], each = 10))
+  by_time <- borg(d, time = "date", target = "y", groups = NULL)
+  expect_no_warning(plot(by_time, type = "temporal", time = "date", data = d))
+  expect_no_error(plot(by_time, type = "groups", groups = "site", data = d))
+  expect_error(plot(by_time, type = "groups", groups = "nope", data = d), "not found")
+})
+
+test_that("group bars, labels and counts belong to the same group", {
+  drawn <- list()
+  local_mocked_bindings(
+    axis = function(side, at, labels, ...) drawn$labels <<- setNames(labels, at),
+    rect = function(xleft, ybottom, xright, ytop, col, ...) {
+      drawn$bars <<- data.frame(at = ybottom + 0.4, count = xright, col = col)
+    }
+  )
+  plot_groups_internal(rep(c("a", "b", "c"), c(5, 2, 1)), 1:5, 6:8)
+  bars <- drawn$bars
+  bars$group <- unname(drawn$labels[as.character(bars$at)])
+  expect_equal(bars$count[match(c("a", "b", "c"), bars$group)], c(5, 2, 1))
+  expect_equal(bars$col[bars$group == "a"], "#2E86AB")
+})
+
+test_that("a truncated risk plot keeps hard violations in the status", {
+  risks <- c(rep(list(.new_risk("proxy", "soft_inflation", "a")), 3),
+             list(.new_risk("overlap", "hard_violation", "b")))
+  status <- NULL
+  local_mocked_bindings(
+    mtext = function(text, ...) status <<- c(status, text)
+  )
+  plot(.make_borg_risk(risks, 1:2, 3:4, call = quote(borg())), max_risks = 2)
+  expect_match(status[1], "INVALID | Hard: 1 | Soft: 3", fixed = TRUE)
+})

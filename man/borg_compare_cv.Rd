@@ -67,9 +67,13 @@ A \code{borg_comparison} object (S3 class) containing:
 \item{random_cv}{Data frame of metrics from random CV (one row per repeat)}
 \item{blocked_cv}{Data frame of metrics from blocked CV (one row per repeat)}
 \item{summary}{Summary statistics comparing the two approaches}
-\item{inflation}{Estimated metric inflation from using random CV}
+\item{inflation}{List with \code{estimate}, the relative advantage of
+random over blocked CV (positive when random CV looks better), and
+\code{direction}, \code{"inflated"} or \code{"deflated"}: how the random
+CV metric deviates from the blocked one}
 \item{diagnosis}{The BorgDiagnosis object used}
-\item{p_value}{P-value from paired t-test comparing approaches}
+\item{p_value}{P-value from paired t-test comparing approaches,
+\code{NA} when the paired differences have no variance}
 }
 }
 \description{

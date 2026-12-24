@@ -171,3 +171,47 @@ classify_groups <- function(group_vals, train_idx, test_idx) {
 borg_result_plot_types <- function() {
   c("split", "risk", "spatial", "temporal", "groups")
 }
+
+
+#' Order risks for display: hard violations first, then by affected rows
+#' @noRd
+.order_risks <- function(risks) {
+  hard <- vapply(risks, function(r) r$severity == "hard_violation", logical(1))
+  n_affected <- vapply(risks, function(r) length(r$affected_indices), integer(1))
+  risks[order(!hard, -n_affected)]
+}
+
+
+#' Resolve a plot argument that is a column name or a vector of values
+#' @return List with \code{values} and \code{label} (the column name, or
+#'   \code{default_label} for a vector).
+#' @noRd
+.resolve_plot_column <- function(x, data, default_label = NULL) {
+  if (is.character(x) && length(x) == 1 && !is.null(data)) {
+    if (!x %in% names(data)) stop(sprintf("Column '%s' not found in data", x))
+    return(list(values = data[[x]], label = x))
+  }
+  list(values = x, label = default_label)
+}
+
+
+#' Closed convex hull of 2D points with complete coordinates
+#' @return Data frame with columns \code{x} and \code{y}, or \code{NULL} for
+#'   fewer than three points.
+#' @noRd
+.hull_polygon <- function(x, y) {
+  complete <- is.finite(x) & is.finite(y)
+  x <- x[complete]
+  y <- y[complete]
+  if (length(x) < 3) return(NULL)
+  idx <- grDevices::chull(x, y)
+  idx <- c(idx, idx[1])
+  data.frame(x = x[idx], y = y[idx])
+}
+
+
+#' Ordered facet labels for folds 1, 2, ..., n
+#' @noRd
+.fold_labels <- function(folds, n) {
+  factor(sprintf("Fold %d", folds), levels = sprintf("Fold %d", seq_len(n)))
+}

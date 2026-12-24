@@ -111,6 +111,7 @@ autoplot.BorgRisk <- function(object, max_risks = 10, show_fixes = TRUE, ...) {
     ))
   }
 
+  risks <- .order_risks(risks)
   if (length(risks) > max_risks) risks <- risks[seq_len(max_risks)]
 
   df <- data.frame(
@@ -130,10 +131,8 @@ autoplot.BorgRisk <- function(object, max_risks = 10, show_fixes = TRUE, ...) {
     stringsAsFactors = FALSE
   )
 
-  # Order by severity (hard first) then by n_affected
-  sev_order <- order(df$severity == "hard_violation", df$n_affected, decreasing = TRUE)
-  df <- df[sev_order, ]
-  df$type <- factor(df$type, levels = rev(df$type))
+  # One row per risk; several risks can share a type
+  df$row <- factor(seq_len(nrow(df)), levels = rev(seq_len(nrow(df))))
 
   label_col <- if (show_fixes) "fix" else "description"
 
@@ -143,11 +142,11 @@ autoplot.BorgRisk <- function(object, max_risks = 10, show_fixes = TRUE, ...) {
   sev_fills <- c(hard_violation = "#FADBD8", soft_inflation = "#FEF9E7")
 
   ggplot2::ggplot(df, ggplot2::aes(
-    x = .data$type, y = .data$n_affected
+    x = .data$row, y = .data$n_affected
   )) +
     # Stem
     ggplot2::geom_segment(
-      ggplot2::aes(xend = .data$type, y = 0, yend = .data$n_affected,
+      ggplot2::aes(xend = .data$row, y = 0, yend = .data$n_affected,
                    color = .data$severity),
       linewidth = 1.2
     ) +
@@ -169,6 +168,7 @@ autoplot.BorgRisk <- function(object, max_risks = 10, show_fixes = TRUE, ...) {
       values = sev_fills,
       labels = c(hard_violation = "Hard violation", soft_inflation = "Soft inflation")
     ) +
+    ggplot2::scale_x_discrete(labels = stats::setNames(df$type, df$row)) +
     ggplot2::coord_flip(clip = "off") +
     ggplot2::labs(
       title = "BORG Risk Assessment",
@@ -367,9 +367,7 @@ autoplot.borg_comparison <- function(object,
   p_val <- object$p_value
 
   # Significance marker
-  sig_label <- if (p_val < 0.001) "p < 0.001"
-               else if (p_val < 0.01) sprintf("p = %.3f", p_val)
-               else sprintf("p = %.2f", p_val)
+  sig_label <- format_p_value(p_val)
 
   switch(type,
     "boxplot" = {
@@ -456,25 +454,26 @@ autoplot.borg_comparison <- function(object,
         random = object$random_cv$metric_value,
         blocked = object$blocked_cv$metric_value
       )
+      lower_is_better <- .is_error_metric(object$inflation$metric)
+      limits <- range(paired_df)
+      limits <- limits + c(-0.05, 0.05) * diff(limits)
 
       ggplot2::ggplot(paired_df, ggplot2::aes(x = .data$random, y = .data$blocked)) +
         # Identity line
         ggplot2::geom_abline(slope = 1, intercept = 0,
                              linetype = "dashed", color = "gray70", linewidth = 0.5) +
-        # Shaded region where random > blocked (inflation zone)
+        # Side of the diagonal where random CV looks better than blocked CV
         ggplot2::annotate(
-          "rect",
-          xmin = min(paired_df$random) - 0.05,
-          xmax = max(paired_df$random) + 0.05,
-          ymin = min(paired_df$blocked) - 0.05,
-          ymax = min(paired_df$random) - 0.05,
+          "polygon",
+          x = limits[c(1, 2, if (lower_is_better) 1 else 2)],
+          y = limits[c(1, 2, if (lower_is_better) 2 else 1)],
           fill = "#FADBD8", alpha = 0.3
         ) +
         ggplot2::geom_point(color = "#2C3E50", size = 3, alpha = 0.7) +
         ggplot2::labs(
           title = "Paired Comparison",
           subtitle = sprintf(
-            "Points below diagonal = inflated random CV | %s", sig_label
+            "Shaded side = random CV looks better than blocked CV | %s", sig_label
           ),
           x = sprintf("Random CV %s", metric_label),
           y = sprintf("Blocked CV %s", metric_label)
@@ -558,6 +557,16 @@ autoplot.BorgDiagnosis <- function(object, type = c("summary", "variogram"), ...
     ))
   }
 
+  if (nrow(metrics) == 0 && object@dependency_type != "none") {
+    return(.empty_plot(
+      title = sprintf("BORG Diagnosis: %s", toupper(object@dependency_type)),
+      label = "Dependency found, strength not estimated", label_size = 6,
+      label_color = borg_palette["test"], fontface = "bold",
+      sublabel = sprintf("Recommended CV: %s", object@recommended_cv),
+      sublabel_size = 4
+    ))
+  }
+
   if (nrow(metrics) == 0) {
     return(.empty_plot(
       title = "BORG Diagnosis",
@@ -623,16 +632,6 @@ autoplot.BorgDiagnosis <- function(object, type = c("summary", "variogram"), ...
 
 
 # Internal helpers ---------------------------------------------------------
-
-#' Compute convex hull polygon for a set of 2D points (Internal)
-#' @noRd
-.hull_polygon <- function(x, y) {
-  if (length(x) < 3) return(NULL)
-  idx <- grDevices::chull(x, y)
-  idx <- c(idx, idx[1])  # close polygon
-  data.frame(x = x[idx], y = y[idx])
-}
-
 
 #' Split tile plot for a single fold (Internal)
 #' @noRd
@@ -854,7 +853,7 @@ autoplot_spatial_faceted <- function(folds, data, coords, spatial_meta = NULL,
                                   overlap_idx = integer(0), as_factor = FALSE)
         fold_sf <- data_sf
         fold_sf$role <- role
-        fold_sf$fold <- sprintf("Fold %d", i)
+        fold_sf$fold <- .fold_labels(i, n_folds)
         rows[[i]] <- fold_sf
       }
       plot_sf <- do.call(rbind, rows)
@@ -886,7 +885,7 @@ autoplot_spatial_faceted <- function(folds, data, coords, spatial_meta = NULL,
                                 overlap_idx = integer(0), as_factor = FALSE)
       fold_sf <- data
       fold_sf$role <- role
-      fold_sf$fold <- sprintf("Fold %d", i)
+      fold_sf$fold <- .fold_labels(i, n_folds)
       rows[[i]] <- fold_sf
     }
     plot_sf <- do.call(rbind, rows)
@@ -923,7 +922,7 @@ autoplot_spatial_faceted <- function(folds, data, coords, spatial_meta = NULL,
   for (i in seq_len(n_folds)) {
     role <- build_role_vector(folds[[i]]$train, folds[[i]]$test, n,
                               overlap_idx = integer(0), as_factor = FALSE)
-    fold_label <- sprintf("Fold %d", i)
+    fold_label <- .fold_labels(i, n_folds)
     rows[[i]] <- data.frame(
       x = coord_info$x,
       y = coord_info$y,
@@ -1050,17 +1049,9 @@ autoplot_temporal <- function(train_idx, test_idx, data, time, fold = 1) {
     stop("'time' required for temporal autoplot")
   }
 
-  # Resolve time: column name or raw vector
-  if (is.character(time) && length(time) == 1 && !is.null(data)) {
-    if (!time %in% names(data)) {
-      stop(sprintf("Column '%s' not found in data", time))
-    }
-    time_vals <- data[[time]]
-    time_label <- time
-  } else {
-    time_vals <- time
-    time_label <- "Time"
-  }
+  resolved <- .resolve_plot_column(time, data, default_label = "Time")
+  time_vals <- resolved$values
+  time_label <- resolved$label
 
   n <- length(time_vals)
 
@@ -1182,15 +1173,7 @@ autoplot_groups <- function(train_idx, test_idx, data, groups, fold = 1) {
     stop("'groups' required for groups autoplot")
   }
 
-  # Resolve groups: column name or raw vector
-  if (is.character(groups) && length(groups) == 1 && !is.null(data)) {
-    if (!groups %in% names(data)) {
-      stop(sprintf("Column '%s' not found in data", groups))
-    }
-    group_vals <- data[[groups]]
-  } else {
-    group_vals <- groups
-  }
+  group_vals <- .resolve_plot_column(groups, data)$values
 
   gc <- classify_groups(group_vals, train_idx, test_idx)
   unique_groups <- gc$unique_groups
@@ -1370,9 +1353,7 @@ autoplot_variogram <- function(object) {
       subtitle = sprintf(
         "Moran's I = %.3f%s | Green zone = suggested block size (%.0f\u2013%.0f)",
         if (!is.na(object@spatial$morans_i)) object@spatial$morans_i else 0,
-        if (!is.na(object@spatial$morans_p) && object@spatial$morans_p < 0.05) "***"
-        else if (!is.na(object@spatial$morans_p) && object@spatial$morans_p < 0.1) "*"
-        else "",
+        .p_stars(object@spatial$morans_p),
         if (!is.na(range_est)) range_est else 0,
         if (!is.na(range_est)) range_est * 1.5 else 0
       ),

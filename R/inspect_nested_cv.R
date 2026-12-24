@@ -128,13 +128,7 @@
                                          groups = NULL) {
   risks <- list()
 
-  # Determine if inner method is random
-
-  random_methods <- c("cv", "repeatedcv", "boot", "LOOCV",
-                       "vfold_cv", "bootstraps", "mc_cv")
-  is_random <- tolower(inner_method) %in% tolower(random_methods)
-
-  if (!is_random) return(risks)
+  if (!.is_random_resampling(inner_method)) return(risks)
 
   # Check if data has spatial/temporal/group structure
   has_structure <- !is.null(coords) || !is.null(time) || !is.null(groups)

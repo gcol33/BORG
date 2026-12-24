@@ -297,3 +297,58 @@ test_that("borg_register_hooks() and borg_unregister_hooks() don't error", {
   # Just test that they don't crash - actual hook behavior is hard to test
   expect_message(borg_unregister_hooks(), "BORG hooks removed")
 })
+
+
+test_that("borg_group_vfold_cv() uses its own data argument and passes dots on", {
+  skip_if_not_installed("rsample")
+  make_folds <- function() {
+    sites <- data.frame(site = rep(1:20, each = 5), y = rnorm(100))
+    borg_group_vfold_cv(sites, group = "site", v = 5, repeats = 2)
+  }
+  folds <- make_folds()
+  expect_s3_class(folds, "group_vfold_cv")
+  expect_equal(nrow(folds), 10)
+})
+
+test_that("borg_initial_split() warns about grouped data", {
+  skip_if_not_installed("rsample")
+  set.seed(1)
+  d <- data.frame(g = rep(1:20, each = 10), y = rep(rnorm(20), each = 10))
+  expect_warning(borg_initial_split(d, groups = "g", target = "y"),
+                 "Clustered dependency")
+  expect_error(borg_initial_split(d, time = "y", prop = 1), "empty training or test")
+})
+
+test_that("borg_trainControl() blocks every random method but not explicit folds", {
+  skip_if_not_installed("caret")
+  set.seed(1)
+  d <- data.frame(g = rep(1:20, each = 10), y = rep(rnorm(20), each = 10))
+  expect_error(borg_trainControl(d, method = "LGOCV", groups = "g", target = "y"),
+               "BORG BLOCKED")
+  folds <- borg_cv(d, groups = "g", target = "y", output = "caret")
+  index <- if (!is.null(folds$index)) folds$index else folds
+  expect_no_error(borg_trainControl(d, method = "cv", groups = "g", target = "y",
+                                    index = index))
+})
+
+test_that("hooks are registered for every framework", {
+  skip_if_not_installed("rsample")
+  skip_if_not_installed("caret")
+  skip_if_not_installed("mlr3")
+  set.seed(1)
+  d <- data.frame(g = rep(1:20, each = 10), y = rep(rnorm(20), each = 10))
+  old <- options(borg.auto_check = TRUE, borg.check_data = d,
+                 borg.check_groups = "g")
+  on.exit({
+    options(old)
+    suppressMessages(borg_unregister_hooks())
+  })
+  suppressMessages(borg_register_hooks(action = "error"))
+  expect_error(rsample::vfold_cv(d), "clustered dependency")
+  expect_error(caret::trainControl(method = "cv"), "clustered dependency")
+  expect_no_error(caret::trainControl(method = "none"))
+  expect_error(mlr3::rsmp("cv"), "clustered dependency")
+
+  suppressMessages(borg_unregister_hooks())
+  expect_no_error(caret::trainControl(method = "cv"))
+})

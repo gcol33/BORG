@@ -207,70 +207,69 @@
     }
   }
 
-  # Check 2: Inspect step-specific parameters if data is provided
+  # Check 2: Compare each step's parameters with those of the training rows as
+  # they reach that step, i.e. after all earlier steps were applied
   if (!is.null(data) && !is.null(train_idx) && !is.null(test_idx)) {
+    current <- .recipe_input(data[train_idx, , drop = FALSE])
+
     for (i in seq_along(object$steps)) {
+      if (is.null(current)) break
       step <- object$steps[[i]]
       step_class <- class(step)[1]
 
-      # step_center stores means
-      if (step_class == "step_center" && !is.null(step$means)) {
-        risk <- .check_step_params(step$means, data, train_idx, test_idx,
-                                   "step_center", i, stat = "mean")
+      params <- switch(step_class,
+        step_center = list(mean = step$means),
+        step_scale = list(sd = step$sds),
+        step_normalize = list(mean = step$means, sd = step$sds)
+      )
+      for (stat in names(params)) {
+        risk <- .check_step_params(params[[stat]], current, test_idx,
+                                   step_class, i, stat = stat)
         if (!is.null(risk)) risks <- c(risks, list(risk))
       }
 
-      # step_scale stores sds
-      if (step_class == "step_scale" && !is.null(step$sds)) {
-        risk <- .check_step_params(step$sds, data, train_idx, test_idx,
-                                   "step_scale", i, stat = "sd")
-        if (!is.null(risk)) risks <- c(risks, list(risk))
-      }
-
-      # step_normalize combines center and scale
-      if (step_class == "step_normalize") {
-        if (!is.null(step$means)) {
-          risk <- .check_step_params(step$means, data, train_idx, test_idx,
-                                     "step_normalize", i, stat = "mean")
-          if (!is.null(risk)) risks <- c(risks, list(risk))
-        }
-        if (!is.null(step$sds)) {
-          risk <- .check_step_params(step$sds, data, train_idx, test_idx,
-                                     "step_normalize", i, stat = "sd")
-          if (!is.null(risk)) risks <- c(risks, list(risk))
-        }
-      }
-
-      # step_pca stores rotation matrix
       if (step_class == "step_pca" && !is.null(step$res)) {
-        pca_risks <- .inspect_prcomp(step$res, train_idx, test_idx, data, ...)
-        for (r in pca_risks) {
+        for (r in .check_prcomp_fit(step$res, current, test_idx)) {
           r$source_object <- sprintf("recipe$steps[[%d]] (step_pca)", i)
           risks <- c(risks, list(r))
         }
       }
+
+      current <- tryCatch(recipes::bake(step, new_data = current),
+                          error = function(e) NULL)
     }
   }
 
   risks
 }
 
+#' Training rows in the form recipes::prep() passes to the first step
+#'
+#' A tibble in which character columns are factors with the training levels.
+#' \code{NULL} when recipes is not installed.
+#' @noRd
+.recipe_input <- function(train_data) {
+  if (!requireNamespace("recipes", quietly = TRUE)) return(NULL)
+  chr <- vapply(train_data, is.character, logical(1))
+  train_data[chr] <- lapply(train_data[chr], factor)
+  recipes::recipe(train_data)$template
+}
+
 #' Check recipe step parameters against train-only values
 #' @param stored_params Named numeric vector of stored parameters.
-#' @param data Full dataset.
-#' @param train_idx Integer vector of training row indices.
+#' @param train_data Training rows as they reach the step.
 #' @param test_idx Integer vector of test row indices.
 #' @param step_name Character label for the recipe step.
 #' @param step_index Integer position of the step in the recipe.
 #' @param stat One of \code{"mean"} or \code{"sd"}.
 #' @noRd
-.check_step_params <- function(stored_params, data, train_idx, test_idx,
+.check_step_params <- function(stored_params, train_data, test_idx,
                                step_name, step_index, stat = c("mean", "sd")) {
   stat <- match.arg(stat)
-  cols <- intersect(names(stored_params), names(data))
+  cols <- intersect(names(stored_params), names(train_data))
   if (length(cols) == 0) return(NULL)
 
-  train_data <- data[train_idx, cols, drop = FALSE]
+  train_data <- train_data[, cols, drop = FALSE]
   recomputed <- if (stat == "mean") {
     colMeans(train_data, na.rm = TRUE)
   } else {
@@ -292,23 +291,24 @@
 
 #' @noRd
 .inspect_prcomp <- function(object, train_idx, test_idx, data, ...) {
+  if (is.null(data) || is.null(train_idx) || is.null(test_idx)) {
+    return(list())
+  }
+  .check_prcomp_fit(object, data[train_idx, , drop = FALSE], test_idx)
+}
+
+#' Compare a prcomp fit with the PCA of the training rows
+#' @param train_data Training rows on the scale the PCA was fitted on.
+#' @noRd
+.check_prcomp_fit <- function(object, train_data, test_idx) {
   risks <- list()
 
-  if (is.null(data) || is.null(train_idx) || is.null(test_idx)) {
-    return(risks)
-  }
-
-  pca_cols <- rownames(object$rotation)
-  if (is.null(pca_cols)) {
-    return(risks)
-  }
-
-  pca_cols <- intersect(pca_cols, names(data))
+  pca_cols <- intersect(rownames(object$rotation), colnames(train_data))
   if (length(pca_cols) == 0) {
     return(risks)
   }
 
-  train_data <- data[train_idx, pca_cols, drop = FALSE]
+  train_data <- train_data[, pca_cols, drop = FALSE]
 
   # Check centering
   if (!is.null(object$center) && !isFALSE(object$center) &&

@@ -46,7 +46,8 @@ plot.BorgRisk <- function(x, title = NULL, max_risks = 10, ...) {
 #'   \code{"spatial"}, \code{"temporal"}, or \code{"groups"}.
 #' @param fold Integer. Which fold to plot (for split visualization). Default: 1.
 #' @param data Optional data frame supplying coordinates for
-#'   \code{type = "spatial"} when the folds carry no spatial metadata.
+#'   \code{type = "spatial"} when the folds carry no spatial metadata, and the
+#'   columns named by \code{time} and \code{groups}.
 #' @param coords Character vector of length 2 naming the coordinate columns in
 #'   \code{data}, used with \code{type = "spatial"}.
 #' @param time Column name or values for temporal plots.
@@ -111,12 +112,12 @@ plot.borg_result <- function(x,
     },
     "temporal" = {
       if (is.null(time)) stop("'time' required for temporal plot")
-      plot_temporal_internal(time, train_idx, test_idx,
+      plot_temporal_internal(.resolve_plot_column(time, data)$values, train_idx, test_idx,
                               title = title %||% sprintf("Fold %d Temporal", fold), ...)
     },
     "groups" = {
       if (is.null(groups)) stop("'groups' required for groups plot")
-      plot_groups_internal(groups, train_idx, test_idx,
+      plot_groups_internal(.resolve_plot_column(groups, data)$values, train_idx, test_idx,
                             title = title %||% sprintf("Fold %d Groups", fold), ...)
     }
   )
@@ -277,6 +278,8 @@ plot_risk_internal <- function(risk, title = NULL, max_risks = 10, ...) {
     ))
   }
 
+  risks <- .order_risks(risks)
+
   # Limit risks displayed
   if (length(risks) > max_risks) {
     risks <- risks[1:max_risks]
@@ -336,8 +339,8 @@ plot_risk_internal <- function(risk, title = NULL, max_risks = 10, ...) {
          bty = "n", cex = 0.8)
 
   # Summary stats
-  n_hard <- sum(severities == "hard_violation")
-  n_soft <- sum(severities == "soft_inflation")
+  n_hard <- risk@n_hard
+  n_soft <- risk@n_soft
   status_text <- if (n_hard > 0) "INVALID" else "VALID (with warnings)"
   status_col <- if (n_hard > 0) "#C62828" else "#F9A825"
 
@@ -454,18 +457,11 @@ plot_spatial_internal <- function(x, y, train_idx, test_idx,
        main = title)
 
   # Add convex hulls if enough points
-  if (length(train_idx) >= 3) {
-    train_hull <- chull(x[train_idx], y[train_idx])
-    train_hull <- c(train_hull, train_hull[1])
-    lines(x[train_idx][train_hull], y[train_idx][train_hull],
-          col = "#2E86AB", lwd = 2, lty = 2)
-  }
-
-  if (length(test_idx) >= 3) {
-    test_hull <- chull(x[test_idx], y[test_idx])
-    test_hull <- c(test_hull, test_hull[1])
-    lines(x[test_idx][test_hull], y[test_idx][test_hull],
-          col = "#E94F37", lwd = 2, lty = 2)
+  for (set in list(list(train_idx, "#2E86AB"), list(test_idx, "#E94F37"))) {
+    hull <- .hull_polygon(x[set[[1]]], y[set[[1]]])
+    if (!is.null(hull)) {
+      lines(hull$x, hull$y, col = set[[2]], lwd = 2, lty = 2)
+    }
   }
 
   # Legend
@@ -484,6 +480,7 @@ plot_groups_internal <- function(groups, train_idx, test_idx,
                                  title = "Group-Based Split",
                                  max_groups = 20, ...) {
 
+  groups <- as.character(groups)
   n_total <- length(groups)
 
   # Determine group assignment (train-only / test-only / overlap)
@@ -546,14 +543,14 @@ plot_groups_internal <- function(groups, train_idx, test_idx,
 
   # Draw bars
   rect(0, y_pos - 0.4, group_counts, y_pos + 0.4,
-       col = rev(group_colors), border = NA)
+       col = group_colors, border = NA)
 
   # Group labels
-  axis(2, at = y_pos, labels = rev(display_groups), las = 1, cex.axis = 0.7)
+  axis(2, at = y_pos, labels = display_groups, las = 1, cex.axis = 0.7)
 
   # Count labels on bars
   text(group_counts + max(group_counts) * 0.02, y_pos,
-       rev(group_counts), adj = 0, cex = 0.7)
+       group_counts, adj = 0, cex = 0.7)
 
   # Legend
   legend("bottomright",

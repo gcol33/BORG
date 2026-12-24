@@ -9,14 +9,16 @@
 #'   inspection. If NULL, `borg_validate()` is called first.
 #' @param fix Character vector specifying which risk types to attempt to fix.
 #'   Default: \code{"all"} attempts all rewritable violations.
-#'   Other options: \code{"preprocessing"}, \code{"feature_engineering"},
-#'   \code{"thresholds"}.
+#'   Other options: \code{"preprocessing"} (centering, scaling, imputation,
+#'   PCA), \code{"feature_engineering"} (encodings), \code{"thresholds"}, or
+#'   the \code{type} of a risk, e.g. \code{"preprocessing_leak"}.
 #'
 #' @return A list containing:
 #'   \describe{
 #'     \item{workflow}{The rewritten workflow (modified in place where possible)}
 #'     \item{fixed}{Character vector of risk types that were successfully fixed}
-#'     \item{unfixable}{Character vector of risk types that could not be fixed}
+#'     \item{unfixable}{Character vector of risk types that could not be fixed:
+#'       failed rewrites and hard violations for which there is no rewrite}
 #'     \item{report}{\code{BorgRisk} object from post-rewrite validation}
 #'   }
 #'
@@ -26,8 +28,8 @@
 #' \describe{
 #'   \item{Preprocessing on full data}{Refits preprocessing objects using
 #'     only training indices}
-#'   \item{Feature engineering leaks}{Recomputes target encodings, embeddings,
-#'     and derived features using train-only data}
+#'   \item{Feature engineering leaks}{Refits encodings held in a recipe or a
+#'     caret \code{preProcess} object using train-only data}
 #'   \item{Threshold optimization}{Moves threshold selection to training/validation
 #'     data}
 #' }
@@ -37,6 +39,8 @@
 #'   \item Train-test index overlap (requires new split)
 #'   \item Target leakage in original features (requires domain intervention)
 #'   \item Temporal look-ahead in features (requires feature re-engineering)
+#'   \item Derived features already stored as columns of \code{data} (the
+#'     computation behind them is not known)
 #' }
 #'
 #' @seealso
@@ -87,22 +91,8 @@ borg_assimilate <- function(
  # Categorize risks by fixability
  # ===========================================================================
 
- rewritable_types <- c(
-   "preprocessing_leak",
-   "normalization_leak",
-   "imputation_leak",
-   "pca_leak",
-   "encoding_leak",
-   "threshold_leak"
- )
-
- unfixable_types <- c(
-   "index_overlap",
-   "duplicate_rows",
-   "target_leakage_direct",
-   "temporal_lookahead",
-   "group_overlap"
- )
+ rewriters <- .risk_rewriters()
+ selected <- .risk_types_to_fix(fix, names(rewriters))
 
  fixed <- character(0)
  unfixable <- character(0)
@@ -115,34 +105,22 @@ borg_assimilate <- function(
 
  for (risk in risks@risks) {
    risk_type <- risk$type
+   rewrite <- rewriters[[risk_type]]
 
-   if (risk_type %in% unfixable_types) {
-     unfixable <- c(unfixable, risk_type)
-     next
-   }
-
-   if (fix != "all" && !risk_type %in% fix) {
-     next
-   }
-
-   # Dispatch to type-specific rewriters
-   fix_result <- switch(risk_type,
-     "preprocessing_leak" = .rewrite_preprocessing(workflow_modified, risk),
-     "normalization_leak" = .rewrite_normalization(workflow_modified, risk),
-     "imputation_leak"    = .rewrite_imputation(workflow_modified, risk),
-     "pca_leak"           = .rewrite_pca(workflow_modified, risk),
-     "encoding_leak"      = .rewrite_encoding(workflow_modified, risk),
-     "threshold_leak"     = .rewrite_threshold(workflow_modified, risk),
-     NULL
-   )
-
-   if (!is.null(fix_result)) {
-     workflow_modified <- fix_result$workflow
-     if (fix_result$success) {
-       fixed <- c(fixed, risk_type)
-     } else {
+   if (is.null(rewrite)) {
+     if (identical(risk$severity, "hard_violation")) {
        unfixable <- c(unfixable, risk_type)
      }
+     next
+   }
+   if (!risk_type %in% selected) next
+
+   fix_result <- rewrite(workflow_modified, risk)
+   workflow_modified <- fix_result$workflow
+   if (fix_result$success) {
+     fixed <- c(fixed, risk_type)
+   } else {
+     unfixable <- c(unfixable, risk_type)
    }
  }
 
@@ -165,6 +143,36 @@ borg_assimilate <- function(
 # Type-specific rewriters
 # ===========================================================================
 
+#' Rewriter of each fixable risk type
+#'
+#' Each takes \code{(workflow, risk)} and returns a list with the
+#' \code{workflow} and \code{success}.
+#' @noRd
+.risk_rewriters <- function() {
+  list(
+    preprocessing_leak = .rewrite_preprocessing,
+    normalization_leak = .rewrite_preprocessing,
+    imputation_leak = .rewrite_preprocessing,
+    pca_leak = .rewrite_preprocessing,
+    encoding_leak = .rewrite_preprocessing,
+    threshold_leak = .rewrite_threshold
+  )
+}
+
+#' Risk types selected by the \code{fix} argument of borg_assimilate()
+#' @noRd
+.risk_types_to_fix <- function(fix, rewritable) {
+  if ("all" %in% fix) return(rewritable)
+
+  categories <- list(
+    preprocessing = c("preprocessing_leak", "normalization_leak",
+                      "imputation_leak", "pca_leak"),
+    feature_engineering = "encoding_leak",
+    thresholds = "threshold_leak"
+  )
+  unlist(lapply(fix, function(f) categories[[f]] %||% f))
+}
+
 #' Extract train-only data from workflow
 #' @noRd
 .get_train_data <- function(workflow) {
@@ -174,234 +182,112 @@ borg_assimilate <- function(
   data[train_idx, , drop = FALSE]
 }
 
-#' Replace preprocessing object(s) in workflow
-#' @noRd
-.replace_preprocess <- function(workflow, new_pp) {
-  pp <- workflow$preprocess
-  if (is.null(pp)) return(workflow)
-
-  if (is.list(pp) && !inherits(pp, "preProcess") && !inherits(pp, "recipe") &&
-      !inherits(pp, "prcomp")) {
-    # List of preprocessing objects - find and replace matching type
-    for (i in seq_along(pp)) {
-      if (identical(class(pp[[i]]), class(new_pp))) {
-        pp[[i]] <- new_pp
-        workflow$preprocess <- pp
-        return(workflow)
-      }
-    }
-    # No match found, replace first element
-    pp[[1]] <- new_pp
-    workflow$preprocess <- pp
-  } else {
-    workflow$preprocess <- new_pp
-  }
-  workflow
-}
-
-
+#' Refit every preprocessing object of a workflow on the training rows
+#'
+#' \code{workflow$preprocess} is one object or a plain list of them. Without
+#' any, data that were themselves standardised with \code{scale()} are
+#' standardised again with the training statistics.
 #' @noRd
 .rewrite_preprocessing <- function(workflow, risk) {
+  failed <- list(workflow = workflow, success = FALSE)
+
   train_data <- .get_train_data(workflow)
-  if (is.null(train_data)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
+  if (is.null(train_data)) return(failed)
 
   pp <- workflow$preprocess
-
-  # Delegate to type-specific rewriters for non-preProcess objects
-  if (inherits(pp, "prcomp")) {
-    return(.rewrite_pca(workflow, risk))
-  }
-  if (inherits(pp, "recipe")) {
-    return(.rewrite_recipe_on_train(workflow, train_data))
-  }
-
-  if (!requireNamespace("caret", quietly = TRUE)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  old_pp <- if (inherits(pp, "preProcess")) {
-    pp
-  } else if (is.list(pp) && !inherits(pp, "preProcess")) {
-    matches <- Filter(function(x) inherits(x, "preProcess"), pp)
-    if (length(matches) > 0) matches[[1]] else NULL
-  } else {
-    NULL
-  }
-
-  if (is.null(old_pp) || !inherits(old_pp, "preProcess")) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  # Extract the method used and refit on train data only
-  # Filter out "ignore" entries - caret::preProcess warns about them
-  method <- old_pp$method
-  method <- method[names(method) != "ignore"]
-  numeric_cols <- names(train_data)[vapply(train_data, is.numeric, logical(1))]
-  if (length(numeric_cols) == 0) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  new_pp <- tryCatch(
-    caret::preProcess(train_data[, numeric_cols, drop = FALSE], method = method),
-    error = function(e) NULL
-  )
-
-  if (is.null(new_pp)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  workflow <- .replace_preprocess(workflow, new_pp)
-  list(workflow = workflow, success = TRUE)
-}
-
-
-#' @noRd
-.rewrite_normalization <- function(workflow, risk) {
-  # Refit normalization (center/scale) on training data only
-  # Handles both caret preProcess and base R scale() stored as matrix
-  train_data <- .get_train_data(workflow)
-  if (is.null(train_data)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  # If the workflow has a preProcess object with center/scale, defer to
-  # .rewrite_preprocessing which handles caret objects
-
-  pp <- workflow$preprocess
-  if (!is.null(pp) && (inherits(pp, "preProcess") ||
-      (is.list(pp) && any(vapply(pp, function(x) inherits(x, "preProcess"), logical(1)))))) {
-    return(.rewrite_preprocessing(workflow, risk))
-  }
-
-  # Data itself was standardised with scale(): recover the unscaled values
-  # from its attributes and standardise again with train-only statistics
-  data <- workflow$data
-  if (is.matrix(data) && .has_scale_attrs(data)) {
-    raw <- .scale_attributes(data)$raw
-    numeric_train <- raw[workflow$train_idx, , drop = FALSE]
-    centers <- colMeans(numeric_train, na.rm = TRUE)
-    scales <- apply(numeric_train, 2, sd, na.rm = TRUE)
-    scales[scales == 0] <- 1
-
-    rescaled <- scale(raw, center = centers, scale = scales)
-    dimnames(rescaled) <- dimnames(data)
+  if (is.null(pp)) {
+    rescaled <- .refit_scale(workflow$data, workflow$train_idx)
+    if (is.null(rescaled)) return(failed)
     workflow$data <- rescaled
     return(list(workflow = workflow, success = TRUE))
   }
 
-  list(workflow = workflow, success = FALSE)
-}
+  is_list <- identical(class(pp), "list")
+  refitted <- lapply(if (is_list) pp else list(pp), .refit_on_train,
+                     train_data = train_data, train_idx = workflow$train_idx)
+  if (length(refitted) == 0 || any(vapply(refitted, is.null, logical(1)))) {
+    return(failed)
+  }
 
-
-#' @noRd
-.try_rewrite_caret <- function(workflow, train_data, target_methods) {
-  if (!requireNamespace("caret", quietly = TRUE)) return(NULL)
-
-  pp <- workflow$preprocess
-  old_pp <- if (inherits(pp, "preProcess")) pp
-            else if (is.list(pp)) {
-              matches <- Filter(function(x) inherits(x, "preProcess"), pp)
-              if (length(matches) > 0) matches[[1]] else NULL
-            } else NULL
-
-  if (is.null(old_pp) || !inherits(old_pp, "preProcess")) return(NULL)
-
-  method <- old_pp$method
-  if (!any(method %in% target_methods)) return(NULL)
-
-  numeric_cols <- names(train_data)[vapply(train_data, is.numeric, logical(1))]
-  if (length(numeric_cols) == 0) return(NULL)
-
-  new_pp <- tryCatch(
-    caret::preProcess(train_data[, numeric_cols, drop = FALSE], method = method),
-    error = function(e) NULL
-  )
-  if (is.null(new_pp)) return(NULL)
-
-  workflow <- .replace_preprocess(workflow, new_pp)
+  workflow$preprocess <- if (is_list) refitted else refitted[[1]]
   list(workflow = workflow, success = TRUE)
 }
 
-.rewrite_imputation <- function(workflow, risk) {
-  train_data <- .get_train_data(workflow)
-  if (is.null(train_data)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  result <- .try_rewrite_caret(workflow, train_data,
-                               c("knnImpute", "bagImpute", "medianImpute"))
-  if (!is.null(result)) return(result)
-
-  # Handle recipes with imputation steps
-  if (requireNamespace("recipes", quietly = TRUE)) {
-    pp <- workflow$preprocess
-    if (inherits(pp, "recipe")) {
-      return(.rewrite_recipe_on_train(workflow, train_data))
-    }
-  }
-
-  list(workflow = workflow, success = FALSE)
+#' Refit one preprocessing object on training rows with its own settings
+#' @return The refitted object, or \code{NULL} when that is not possible.
+#' @noRd
+.refit_on_train <- function(object, train_data, train_idx) {
+  tryCatch(
+    if (inherits(object, "preProcess")) {
+      .refit_caret(object, train_data)
+    } else if (inherits(object, "recipe")) {
+      if (requireNamespace("recipes", quietly = TRUE)) {
+        recipes::prep(object, training = train_data, fresh = TRUE)
+      }
+    } else if (inherits(object, "prcomp")) {
+      .refit_prcomp(object, train_data)
+    } else if (.has_scale_attrs(object)) {
+      .refit_scale(object, train_idx)
+    },
+    error = function(e) NULL
+  )
 }
 
-
 #' @noRd
-.rewrite_pca <- function(workflow, risk) {
-  # Refit PCA on training data only
-  train_data <- .get_train_data(workflow)
-  if (is.null(train_data)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
+.refit_caret <- function(object, train_data) {
+  if (!requireNamespace("caret", quietly = TRUE)) return(NULL)
 
-  # Handle base R prcomp
-  pp <- workflow$preprocess
-  if (inherits(pp, "prcomp")) {
-    numeric_cols <- names(train_data)[vapply(train_data, is.numeric, logical(1))]
-    if (length(numeric_cols) == 0) {
-      return(list(workflow = workflow, success = FALSE))
-    }
+  # $method maps each method to its columns; "ignore" lists untouched columns
+  # and is no method caret accepts
+  method <- object$method
+  method <- method[names(method) != "ignore"]
+  cols <- intersect(names(train_data), unlist(method))
+  if (length(cols) == 0) return(NULL)
 
-    new_pca <- tryCatch(
-      prcomp(train_data[, numeric_cols, drop = FALSE],
-             center = pp$center[1] != 0 || is.logical(pp$center),
-             scale. = !is.null(pp$scale) && (pp$scale[1] != 1 || is.logical(pp$scale))),
-      error = function(e) NULL
-    )
-
-    if (!is.null(new_pca)) {
-      workflow$preprocess <- new_pca
-      return(list(workflow = workflow, success = TRUE))
-    }
-  }
-
-  # Handle caret preProcess with PCA
-  result <- .try_rewrite_caret(workflow, train_data, "pca")
-  if (!is.null(result)) return(result)
-
-  list(workflow = workflow, success = FALSE)
+  settings <- list(thresh = object$thresh, pcaComp = object$pcaComp,
+                   k = object$k, knnSummary = object$knnSummary,
+                   rangeBounds = object$rangeBounds)
+  settings <- settings[!vapply(settings, is.null, logical(1))]
+  do.call(caret::preProcess, c(
+    list(as.data.frame(train_data)[, cols, drop = FALSE], method = method),
+    settings
+  ))
 }
 
-
 #' @noRd
-.rewrite_encoding <- function(workflow, risk) {
-  train_data <- .get_train_data(workflow)
-  if (is.null(train_data)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
+.refit_prcomp <- function(object, train_data) {
+  cols <- rownames(object$rotation)
+  if (is.null(cols) || !all(cols %in% colnames(train_data))) return(NULL)
 
-  # Handle recipes with encoding steps
-  if (requireNamespace("recipes", quietly = TRUE)) {
-    pp <- workflow$preprocess
-    if (inherits(pp, "recipe")) {
-      return(.rewrite_recipe_on_train(workflow, train_data))
-    }
-  }
+  # prcomp() stores FALSE for a centre or scale that was not applied
+  stats::prcomp(train_data[, cols, drop = FALSE],
+                center = !isFALSE(object$center),
+                scale. = !isFALSE(object$scale),
+                rank. = ncol(object$rotation))
+}
 
-  result <- .try_rewrite_caret(workflow, train_data, c("dummy", "zv", "nzv"))
-  if (!is.null(result)) return(result)
+#' Standardise scale() output again with the statistics of the training rows
+#'
+#' The unscaled values come from the attributes of the matrix. A column that
+#' was only centred or only scaled is treated the same way again.
+#' @noRd
+.refit_scale <- function(x, train_idx) {
+  if (is.data.frame(x) || !.has_scale_attrs(x)) return(NULL)
+  sa <- .scale_attributes(x)
+  if (nrow(sa$raw) < max(train_idx)) return(NULL)
 
-  list(workflow = workflow, success = FALSE)
+  center <- !is.null(attr(x, "scaled:center"))
+  scaled <- !is.null(attr(x, "scaled:scale"))
+  fit <- scale(sa$raw[train_idx, , drop = FALSE], center = center, scale = scaled)
+  scales <- attr(fit, "scaled:scale")
+  # Constant columns have no spread to divide by
+  if (scaled) scales[is.na(scales) | scales == 0] <- 1
+
+  out <- scale(sa$raw,
+               center = if (center) attr(fit, "scaled:center") else FALSE,
+               scale = if (scaled) scales else FALSE)
+  dimnames(out) <- dimnames(x)
+  out
 }
 
 
@@ -478,50 +364,5 @@ borg_assimilate <- function(
   }
 
   # Fallback: just mark threshold as needing train-only optimization
-  list(workflow = workflow, success = FALSE)
-}
-
-
-#' Refit a recipe on training data (shared helper)
-#' @noRd
-.rewrite_recipe_on_train <- function(workflow, train_data) {
-  if (!requireNamespace("recipes", quietly = TRUE)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  old_recipe <- workflow$preprocess
-
-  # Extract the unprepped recipe if available
-  unprepped <- if (!is.null(old_recipe$template)) {
-    # A prepped recipe - try to get the original steps
-    tryCatch({
-      # Rebuild recipe from template and steps
-      new_rec <- recipes::recipe(old_recipe$var_info$variable[old_recipe$var_info$role == "outcome"] ~
-                                   ., data = train_data)
-      # Re-add each step from the original
-      for (step in old_recipe$steps) {
-        step$trained <- FALSE
-        new_rec$steps <- c(new_rec$steps, list(step))
-      }
-      new_rec
-    }, error = function(e) NULL)
-  } else {
-    old_recipe
-  }
-
-  if (is.null(unprepped)) {
-    return(list(workflow = workflow, success = FALSE))
-  }
-
-  new_prepped <- tryCatch(
-    recipes::prep(unprepped, training = train_data),
-    error = function(e) NULL
-  )
-
-  if (!is.null(new_prepped)) {
-    workflow$preprocess <- new_prepped
-    return(list(workflow = workflow, success = TRUE))
-  }
-
   list(workflow = workflow, success = FALSE)
 }

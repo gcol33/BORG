@@ -83,7 +83,7 @@ borg_report <- function(object, file = "borg_report.html",
 
   # Build HTML
   html <- .borg_build_html(title, diagnosis, cv, performance, strategy, plots)
-  writeLines(html, file)
+  writeLines(enc2utf8(html), file, useBytes = TRUE)
 
   if (open) utils::browseURL(file)
   message(sprintf("Report saved to %s", file))
@@ -105,40 +105,40 @@ borg_report <- function(object, file = "borg_report.html",
 #' Simple base64 encoder (Internal, no dependency)
 #' @noRd
 .base64_encode <- function(raw_bytes) {
-  chars <- "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
   n <- length(raw_bytes)
-  out <- character(0)
+  if (n == 0) return("")
+  alphabet <- charToRaw(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  )
 
-  i <- 1L
-  while (i <= n) {
-    b1 <- as.integer(raw_bytes[i])
-    b2 <- if (i + 1L <= n) as.integer(raw_bytes[i + 1L]) else 0L
-    b3 <- if (i + 2L <= n) as.integer(raw_bytes[i + 2L]) else 0L
+  # Three bytes per column, zero-padded, map to four 6-bit values
+  n_pad <- (3L - n %% 3L) %% 3L
+  bytes <- matrix(as.integer(c(raw_bytes, raw(n_pad))), nrow = 3)
+  sextets <- rbind(
+    bytes[1, ] %/% 4L,
+    (bytes[1, ] %% 4L) * 16L + bytes[2, ] %/% 16L,
+    (bytes[2, ] %% 16L) * 4L + bytes[3, ] %/% 64L,
+    bytes[3, ] %% 64L
+  )
 
-    triple <- bitwShiftL(b1, 16L) + bitwShiftL(b2, 8L) + b3
+  out <- alphabet[as.vector(sextets) + 1L]
+  if (n_pad > 0) out[length(out) + 1L - seq_len(n_pad)] <- charToRaw("=")
+  rawToChar(out)
+}
 
-    out <- c(out,
-      substr(chars, bitwAnd(bitwShiftR(triple, 18L), 63L) + 1L,
-                     bitwAnd(bitwShiftR(triple, 18L), 63L) + 1L),
-      substr(chars, bitwAnd(bitwShiftR(triple, 12L), 63L) + 1L,
-                     bitwAnd(bitwShiftR(triple, 12L), 63L) + 1L),
-      if (i + 1L <= n)
-        substr(chars, bitwAnd(bitwShiftR(triple, 6L), 63L) + 1L,
-                       bitwAnd(bitwShiftR(triple, 6L), 63L) + 1L)
-      else "=",
-      if (i + 2L <= n)
-        substr(chars, bitwAnd(triple, 63L) + 1L,
-                       bitwAnd(triple, 63L) + 1L)
-      else "="
-    )
-    i <- i + 3L
-  }
-  paste0(out, collapse = "")
+
+#' Escape text for HTML element content
+#' @noRd
+.html_escape <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  gsub(">", "&gt;", x, fixed = TRUE)
 }
 
 
 #' @noRd
 .borg_build_html <- function(title, diagnosis, cv, performance, strategy, plots) {
+  title <- .html_escape(title)
   timestamp <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   dep_type <- diagnosis@dependency_type
   severity <- diagnosis@severity

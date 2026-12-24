@@ -16,9 +16,12 @@
 #' @param target Character string for the response variable.
 #' @param alpha Significance level. Default: 0.05.
 #' @param power Target power. Default: 0.80.
-#' @param effect_size Numeric. Expected effect size (Cohen's d for
-#'   continuous, OR for binary). If NULL, reports minimum detectable
-#'   effect size instead.
+#' @param effect_size Numeric. Expected effect size: Cohen's d for a
+#'   continuous \code{target}, odds ratio for a binary one (two distinct
+#'   values). An odds ratio is converted to
+#'   \eqn{d = \ln(OR) \sqrt{3} / \pi} (Chinn, 2000). If NULL, reports minimum
+#'   detectable effect size instead. Minimum detectable effects are always
+#'   given as d.
 #' @param verbose Logical. Print progress messages. Default: FALSE.
 #'
 #' @return An object of class \code{"borg_power"} containing:
@@ -54,6 +57,11 @@
 #' }
 #'
 #' For mixed dependencies, design effects are combined multiplicatively.
+#'
+#' @references
+#' Chinn, S. (2000). A simple method for converting an odds ratio to effect
+#' size for use in meta-analysis. \emph{Statistics in Medicine}, 19(22),
+#' 3127-3131.
 #'
 #' @examples
 #' # Clustered data
@@ -108,7 +116,7 @@ borg_power <- function(data,
     if (!is.na(spatial$effective_n) && spatial$effective_n > 0) {
       deff_spatial <- n / spatial$effective_n
     } else if (!is.na(spatial$morans_i)) {
-      rho <- max(0, min(1, spatial$morans_i))
+      rho <- max(0, min(0.99, spatial$morans_i))
       deff_spatial <- (1 + rho) / (1 - rho)
     } else {
       deff_spatial <- 1
@@ -158,6 +166,14 @@ borg_power <- function(data,
   z_alpha <- stats::qnorm(1 - alpha / 2)
 
   if (!is.null(effect_size)) {
+    if (!is.null(target) && target %in% names(data) &&
+        length(unique(stats::na.omit(data[[target]]))) == 2) {
+      if (effect_size <= 0) {
+        stop("'effect_size' is an odds ratio for a binary target and must be positive")
+      }
+      effect_size <- log(effect_size) * sqrt(3) / pi
+    }
+
     # Compute power for the given effect size
     power_random <- .compute_power(n, effect_size, alpha)
     power_blocked <- .compute_power(n_eff, effect_size, alpha)

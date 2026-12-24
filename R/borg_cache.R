@@ -116,21 +116,6 @@ borg_cache_info <- function(envir = .borg_cache_env) {
 
 #' @noRd
 .cache_key <- function(data, coords, target) {
-  # Hash based on dimensions + column names + first/last values
-  dims <- paste(dim(data), collapse = "x")
-  cols <- paste(sort(names(data)), collapse = ",")
-  coord_str <- paste(coords %||% "none", collapse = ",")
-  target_str <- target %||% "none"
-
-  # Sample a few values for fingerprinting
-  n <- nrow(data)
-  sample_idx <- unique(c(1, min(2, n), ceiling(n / 2), n))
-  sample_vals <- paste(unlist(data[sample_idx, seq_len(min(5, ncol(data)))]),
-                       collapse = "|")
-
-  raw <- paste(dims, cols, coord_str, target_str, sample_vals, sep = ":")
-  # Simple hash: use nchar + character sums as fingerprint
-  chars <- utf8ToInt(raw)
-  hash <- sprintf("%x_%x", sum(chars), sum(chars * seq_along(chars)))
+  hash <- .hash_object(list(data = data, coords = coords, target = target))
   paste0("borg_", hash)
 }

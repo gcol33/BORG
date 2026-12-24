@@ -14,8 +14,9 @@
 #' @param comparison Optional. A \code{borg_comparison} object from
 #'   \code{borg_compare_cv()} to include empirical inflation estimates.
 #' @param v Integer. Number of CV folds used. Default: 5.
-#' @param style Character. Citation style: \code{"apa"} (default),
-#'   \code{"nature"}, \code{"ecology"}.
+#' @param style Character. Notation of p-values: \code{"apa"} (default) writes
+#'   \code{p = .03} (no leading zero), \code{"nature"} and \code{"ecology"}
+#'   write \code{P = 0.03}.
 #' @param include_citation Logical. Include BORG package citation. Default: TRUE.
 #' @param ... Additional arguments (currently unused).
 #'
@@ -62,8 +63,10 @@ summary.BorgDiagnosis <- function(object,
 #'
 #' @param object A \code{borg_result} object from \code{borg()}.
 #' @param comparison Optional. A \code{borg_comparison} object.
-#' @param v Integer. Number of CV folds. Default: 5.
-#' @param style Character. Citation style.
+#' @param v Integer. Number of CV folds. Default: the number of folds per
+#'   repeat in \code{object}.
+#' @param style Character. Notation of p-values, see
+#'   \code{\link{summary.BorgDiagnosis}}.
 #' @param include_citation Logical. Include BORG citation.
 #' @param ... Additional arguments (currently unused).
 #'
@@ -82,7 +85,7 @@ summary.BorgDiagnosis <- function(object,
 #' @export
 summary.borg_result <- function(object,
                                  comparison = NULL,
-                                 v = 5,
+                                 v = NULL,
                                  style = c("apa", "nature", "ecology"),
                                  include_citation = TRUE,
                                  ...) {
@@ -92,14 +95,22 @@ summary.borg_result <- function(object,
     return(invisible(NULL))
   }
 
-  summary.BorgDiagnosis(
-    object$diagnosis,
+  if (is.null(v)) {
+    n_folds <- length(object$folds)
+    v <- if (n_folds > 0) n_folds %/% (object$cv$params$repeats %||% 1L) else 5
+  }
+
+  text <- generate_methods_text(
+    diagnosis = object$diagnosis,
     comparison = comparison,
+    cv = object$cv,
     v = v,
-    style = style,
-    include_citation = include_citation,
-    ...
+    style = match.arg(style),
+    include_citation = include_citation
   )
+
+  cat("\n", text, "\n\n", sep = "")
+  invisible(text)
 }
 
 
@@ -291,10 +302,15 @@ summary.borg_power <- function(object, ...) {
 #'
 #' @return A \code{borg_certificate} object containing:
 #' \itemize{
-#'   \item \code{meta}: Package version, R version, timestamp
-#'   \item \code{data}: Data characteristics and hash
+#'   \item \code{meta}: Package version, R version, timestamp and
+#'     \code{validation_passed}: \code{TRUE} when the CV respects the diagnosed
+#'     dependency (or none was found), \code{FALSE} when \code{cv} uses random
+#'     folds despite a dependency, \code{NA} when a dependency was found and no
+#'     \code{cv} was supplied
+#'   \item \code{data}: Data characteristics and MD5 hash of the data
 #'   \item \code{diagnosis}: Dependency type, severity, recommended CV
-#'   \item \code{cv_strategy}: CV type and fold count
+#'   \item \code{cv_strategy}: CV type and fold count of \code{cv}, or the
+#'     recommended type when \code{cv} is not supplied
 #'   \item \code{inflation}: Theoretical and empirical estimates
 #' }
 #'
@@ -323,9 +339,14 @@ borg_certificate <- function(diagnosis, data, comparison = NULL, cv = NULL) {
     stop("'data' must be a data frame")
   }
 
-  # Compute data signature
-  data_sig <- paste(nrow(data), ncol(data), paste(names(data), collapse = ","), sep = "|")
-  workflow_hash <- sprintf("sig:%s", substr(data_sig, 1, 64))
+  cv_type <- if (is.null(cv)) diagnosis@recommended_cv else cv$strategy
+  validation_passed <- if (diagnosis@recommended_cv == "random") {
+    TRUE
+  } else if (is.null(cv)) {
+    NA
+  } else {
+    cv_type != "random"
+  }
 
   # Build certificate structure
   cert <- list(
@@ -334,7 +355,7 @@ borg_certificate <- function(diagnosis, data, comparison = NULL, cv = NULL) {
       borg_version = as.character(utils::packageVersion("BORG")),
       r_version = paste(R.version$major, R.version$minor, sep = "."),
       timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
-      validation_passed = TRUE
+      validation_passed = validation_passed
     ),
 
     # Data characteristics
@@ -342,7 +363,7 @@ borg_certificate <- function(diagnosis, data, comparison = NULL, cv = NULL) {
       n_observations = nrow(data),
       n_features = ncol(data),
       feature_names = names(data),
-      data_hash = workflow_hash
+      data_hash = paste0("md5:", .hash_object(data))
     ),
 
     # Diagnosis results
@@ -357,7 +378,7 @@ borg_certificate <- function(diagnosis, data, comparison = NULL, cv = NULL) {
 
     # CV strategy
     cv_strategy = list(
-      type = diagnosis@recommended_cv,
+      type = cv_type,
       n_folds = if (!is.null(cv)) length(cv$folds) else NA_integer_
     ),
 
@@ -443,7 +464,8 @@ print.borg_certificate <- function(x, ...) {
   cat(sprintf("Generated: %s\n", x$meta$timestamp))
   cat(sprintf("BORG version: %s\n", x$meta$borg_version))
   cat(sprintf("Validation: %s\n\n",
-              if (x$meta$validation_passed) "PASSED" else "FAILED"))
+              if (is.na(x$meta$validation_passed)) "NOT ASSESSED (no CV supplied)"
+              else if (x$meta$validation_passed) "PASSED" else "FAILED"))
 
   cat("Data Characteristics:\n")
   cat(sprintf("  Observations: %d\n", x$data$n_observations))
@@ -462,8 +484,8 @@ print.borg_certificate <- function(x, ...) {
                   x$diagnosis$spatial$morans_i,
                   x$diagnosis$spatial$morans_p))
     }
-    if (!is.null(x$diagnosis$spatial$range) && !is.na(x$diagnosis$spatial$range)) {
-      cat(sprintf("    Range: %.1f\n", x$diagnosis$spatial$range))
+    if (!is.na(x$diagnosis$spatial$range_estimate %||% NA)) {
+      cat(sprintf("    Range: %.1f\n", x$diagnosis$spatial$range_estimate))
     }
   }
 
@@ -527,7 +549,8 @@ generate_methods_text <- function(diagnosis,
   # CV strategy description
   # ===========================================================================
 
-  strategy_text <- switch(diagnosis@recommended_cv,
+  strategy <- cv$strategy %||% diagnosis@recommended_cv
+  strategy_text <- switch(strategy,
     "spatial_block" = sprintf(
       "spatial block cross-validation (k = %d folds)", v
     ),
@@ -537,13 +560,19 @@ generate_methods_text <- function(diagnosis,
     "group_fold" = sprintf(
       "leave-group-out cross-validation (k = %d folds)", v
     ),
-    "spatial_temporal_block" = sprintf(
+    "spatial_temporal" = sprintf(
       "spatio-temporal block cross-validation (k = %d folds)", v
+    ),
+    "spatial_group" = sprintf(
+      "spatial block cross-validation with whole groups per fold (k = %d folds)", v
+    ),
+    "temporal_group" = sprintf(
+      "temporal block cross-validation with whole groups per fold (k = %d folds)", v
     ),
     "random" = sprintf(
       "random k-fold cross-validation (k = %d)", v
     ),
-    sprintf("%s cross-validation (k = %d folds)", diagnosis@recommended_cv, v)
+    sprintf("%s cross-validation (k = %d folds)", gsub("_", " ", strategy), v)
   )
 
   parts$strategy <- sprintf("Model performance was evaluated using %s", strategy_text)
@@ -556,14 +585,14 @@ generate_methods_text <- function(diagnosis,
     spatial <- diagnosis@spatial
     if (!is.null(spatial$morans_i) && !is.na(spatial$morans_i)) {
       parts$dependency <- sprintf(
-        "Spatial autocorrelation was detected in the data (Moran's I = %.2f, p %s)",
+        "Spatial autocorrelation was detected in the data (Moran's I = %.2f, %s)",
         spatial$morans_i,
-        format_p_value(spatial$morans_p)
+        format_p_value(spatial$morans_p, style)
       )
-      if (!is.null(spatial$range) && !is.na(spatial$range)) {
+      if (!is.na(spatial$range_estimate %||% NA)) {
         parts$dependency <- paste0(
           parts$dependency,
-          sprintf(" with an estimated autocorrelation range of %.1f units", spatial$range)
+          sprintf(" with an estimated autocorrelation range of %.1f units", spatial$range_estimate)
         )
       }
     } else {
@@ -580,7 +609,7 @@ generate_methods_text <- function(diagnosis,
       if (!is.null(temporal$ljung_box_p) && !is.na(temporal$ljung_box_p)) {
         parts$dependency <- paste0(
           parts$dependency,
-          sprintf(", Ljung-Box p %s)", format_p_value(temporal$ljung_box_p))
+          sprintf(", Ljung-Box %s)", format_p_value(temporal$ljung_box_p, style))
         )
       } else {
         parts$dependency <- paste0(parts$dependency, ")")
@@ -620,12 +649,12 @@ generate_methods_text <- function(diagnosis,
   if (!is.null(comparison) && inherits(comparison, "borg_comparison")) {
     # Use empirical comparison
     inf <- comparison$inflation
-    sig_text <- if (comparison$p_value < 0.05) "significantly " else ""
+    sig_text <- if (nzchar(.p_stars(comparison$p_value))) "significantly " else ""
     parts$inflation <- sprintf(
-      "Empirical comparison showed that random cross-validation %s%s %s estimates by %.1f%% (paired t-test, p %s, n = %d repeats)",
+      "Empirical comparison showed that random cross-validation %s%s %s estimates by %.1f%% (paired t-test, %s, n = %d repeats)",
       sig_text, inf$direction, inf$metric,
       abs(inf$estimate) * 100,
-      format_p_value(comparison$p_value),
+      format_p_value(comparison$p_value, style),
       comparison$repeats
     )
 
@@ -679,76 +708,91 @@ generate_methods_text <- function(diagnosis,
 }
 
 
+#' P-value with its symbol in the notation of a journal style
 #' @noRd
-format_p_value <- function(p) {
-  if (is.null(p) || is.na(p)) return("= NA")
-  if (p < 0.001) return("< 0.001")
-  if (p < 0.01) return(sprintf("= %.3f", p))
-  sprintf("= %.2f", p)
+format_p_value <- function(p, style = "apa") {
+  symbol <- if (style == "apa") "p" else "P"
+  if (is.null(p) || is.na(p)) return(paste(symbol, "= NA"))
+  value <- if (p < 0.001) {
+    "< 0.001"
+  } else if (p < 0.01) {
+    sprintf("= %.3f", p)
+  } else {
+    sprintf("= %.2f", p)
+  }
+  if (style == "apa") value <- sub(" 0.", " .", value, fixed = TRUE)
+  paste(symbol, value)
+}
+
+
+#' MD5 hash of an R object
+#'
+#' The first 14 bytes of the serialization hold the format and R version and
+#' are left out, so the hash depends on the content alone.
+#' @noRd
+.hash_object <- function(x) {
+  file <- tempfile("borg_hash_")
+  on.exit(unlink(file))
+  writeBin(serialize(x, NULL, version = 2)[-seq_len(14)], file)
+  unname(tools::md5sum(file))
+}
+
+
+#' Scalars as JSON literals, which are also valid YAML
+#'
+#' Missing and non-finite numbers become \code{null}; everything that is
+#' neither logical nor numeric becomes a quoted, escaped string.
+#' @noRd
+.json_scalars <- function(x) {
+  if (is.logical(x)) {
+    out <- tolower(as.character(x))
+  } else if (is.numeric(x) && !is.object(x)) {
+    out <- vapply(x, format, character(1), digits = 15, trim = TRUE)
+    out[!is.finite(x)] <- NA
+  } else {
+    out <- as.character(x)
+    missing <- is.na(out)
+    escapes <- c("\\" = "\\\\", "\"" = "\\\"", "\n" = "\\n",
+                 "\r" = "\\r", "\t" = "\\t")
+    for (char in names(escapes)) {
+      out <- gsub(char, escapes[[char]], out, fixed = TRUE)
+    }
+    out <- paste0("\"", out, "\"")
+    out[missing] <- NA
+  }
+  out[is.na(out)] <- "null"
+  unname(out)
 }
 
 
 #' @noRd
 write_yaml_simple <- function(x, file) {
-  # Simple YAML writer without dependencies
-  lines <- yaml_serialize(x, indent = 0)
-  writeLines(lines, file)
+  writeLines(enc2utf8(yaml_serialize(x)), file, useBytes = TRUE)
 }
 
 
 #' @noRd
-yaml_serialize <- function(x, indent = 0, name = NULL) {
-  prefix <- paste(rep("  ", indent), collapse = "")
+yaml_serialize <- function(x, indent = 0) {
+  prefix <- strrep("  ", indent)
   lines <- character(0)
 
-  if (!is.null(name)) {
-    if (is.null(x) || (is.list(x) && length(x) == 0)) {
-      return(paste0(prefix, name, ": null"))
-    }
-  }
+  for (name in names(x)) {
+    value <- x[[name]]
+    key <- if (grepl("^[A-Za-z_][A-Za-z0-9_]*$", name)) name else .json_scalars(name)
+    head <- paste0(prefix, key, ":")
 
-  if (is.null(x)) {
-    return(paste0(prefix, "null"))
-  }
-
-  if (is.list(x) && !is.data.frame(x)) {
-    if (!is.null(name)) {
-      lines <- c(lines, paste0(prefix, name, ":"))
-      indent <- indent + 1
-      prefix <- paste(rep("  ", indent), collapse = "")
-    }
-
-    for (nm in names(x)) {
-      if (!is.null(x[[nm]])) {
-        lines <- c(lines, yaml_serialize(x[[nm]], indent, nm))
-      }
-    }
-
-  } else if (is.atomic(x) && length(x) == 1) {
-    val <- if (is.character(x)) {
-      sprintf('"%s"', x)
-    } else if (is.logical(x)) {
-      tolower(as.character(x))
-    } else if (is.na(x)) {
-      "null"
+    if (is.null(value)) next
+    lines <- c(lines, if (is.list(value) && length(value) > 0) {
+      c(head, yaml_serialize(value, indent + 1))
+    } else if (is.list(value)) {
+      paste(head, "{}")
+    } else if (length(value) == 0) {
+      paste(head, "[]")
+    } else if (length(value) == 1) {
+      paste(head, .json_scalars(value))
     } else {
-      as.character(x)
-    }
-
-    if (!is.null(name)) {
-      lines <- paste0(prefix, name, ": ", val)
-    } else {
-      lines <- paste0(prefix, val)
-    }
-
-  } else if (is.atomic(x) && length(x) > 1) {
-    if (!is.null(name)) {
-      lines <- c(lines, paste0(prefix, name, ":"))
-    }
-    for (val in x) {
-      val_str <- if (is.character(val)) sprintf('"%s"', val) else as.character(val)
-      lines <- c(lines, paste0(prefix, "  - ", val_str))
-    }
+      c(head, paste0(prefix, "  - ", .json_scalars(value)))
+    })
   }
 
   lines
@@ -757,48 +801,25 @@ yaml_serialize <- function(x, indent = 0, name = NULL) {
 
 #' @noRd
 write_json_simple <- function(x, file) {
-  # Simple JSON writer without dependencies
-  json <- json_serialize(x)
-  writeLines(json, file)
+  writeLines(enc2utf8(json_serialize(x)), file, useBytes = TRUE)
 }
 
 
 #' @noRd
 json_serialize <- function(x, indent = 0) {
-  prefix <- paste(rep("  ", indent), collapse = "")
+  prefix <- strrep("  ", indent)
 
-  if (is.null(x)) {
-    return("null")
-  }
+  if (is.null(x)) return("null")
 
-  if (is.list(x) && !is.data.frame(x)) {
+  if (is.list(x)) {
     if (length(x) == 0) return("{}")
-
-    parts <- vapply(names(x), function(nm) {
-      val <- json_serialize(x[[nm]], indent + 1)
-      sprintf('%s  "%s": %s', prefix, nm, val)
+    parts <- vapply(names(x), function(name) {
+      sprintf("%s  %s: %s", prefix, .json_scalars(name),
+              json_serialize(x[[name]], indent + 1))
     }, character(1))
-
-    paste0("{\n", paste(parts, collapse = ",\n"), "\n", prefix, "}")
-
-  } else if (is.atomic(x) && length(x) == 1) {
-    if (is.character(x)) {
-      sprintf('"%s"', gsub('"', '\\"', x))
-    } else if (is.logical(x)) {
-      tolower(as.character(x))
-    } else if (is.na(x)) {
-      "null"
-    } else {
-      as.character(x)
-    }
-
-  } else if (is.atomic(x) && length(x) > 1) {
-    parts <- vapply(x, function(val) {
-      if (is.character(val)) sprintf('"%s"', val) else as.character(val)
-    }, character(1))
-    paste0("[", paste(parts, collapse = ", "), "]")
-
-  } else {
-    "null"
+    return(paste0("{\n", paste(parts, collapse = ",\n"), "\n", prefix, "}"))
   }
+
+  if (length(x) == 1) return(.json_scalars(x))
+  paste0("[", paste(.json_scalars(x), collapse = ", "), "]")
 }

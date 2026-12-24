@@ -103,13 +103,9 @@ borg_validate <- function(workflow, strict = FALSE) {
  if (!is.null(workflow$preprocess)) {
    preprocess <- workflow$preprocess
 
-   # Handle single object or list of objects
-   # A single preprocessing object (like preProcess) has a specific class,
-   # while a list of such objects just has class "list"
-   is_single_object <- inherits(preprocess, "preProcess") ||
-                       inherits(preprocess, "recipe") ||
-                       inherits(preprocess, "prcomp") ||
-                       (length(class(preprocess)) == 1 && class(preprocess) != "list")
+   # Handle single object or list of objects: a plain list has class "list",
+   # every preprocessing object has its own class or is no list at all
+   is_single_object <- !identical(class(preprocess), "list")
 
    if (is_single_object) {
      preprocess <- list(preprocess)
