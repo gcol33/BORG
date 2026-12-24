@@ -81,7 +81,7 @@ borg_spatial_loo <- function(data,
       }
       diagnosis <- borg_diagnose(data, coords = coords, target = target)
     }
-    buffer <- diagnosis@spatial$range_estimate
+    buffer <- .diagnosed_range(diagnosis)
     if (is.na(buffer)) {
       max_extent <- max(diff(range(x, na.rm = TRUE)),
                          diff(range(y, na.rm = TRUE)))

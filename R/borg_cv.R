@@ -274,7 +274,7 @@ borg_cv <- function(data,
     folds <- .generate_folds_once(seed = base_seed)
   }
 
-  # Apply spatial buffer if requested
+  # Apply spatial buffer if requested, to every repeat
   if (!is.null(buffer)) {
     buf_coords <- coords
     if (is.null(buf_coords) && !is.null(diagnosis@spatial$coords_used)) {
@@ -283,9 +283,17 @@ borg_cv <- function(data,
     if (is.null(buf_coords)) {
       warning("buffer specified but no coordinates available; ignoring buffer")
     } else {
-      folds <- apply_spatial_buffer(folds, data[[buf_coords[1]]], data[[buf_coords[2]]],
-                                     buffer, crs = diagnosis@spatial$crs,
-                                     verbose = verbose)
+      .buffer_folds <- function(f) {
+        apply_spatial_buffer(f, data[[buf_coords[1]]], data[[buf_coords[2]]],
+                             buffer, crs = diagnosis@spatial$crs,
+                             verbose = verbose)
+      }
+      if (is.null(all_folds)) {
+        folds <- .buffer_folds(folds)
+      } else {
+        all_folds <- lapply(all_folds, .buffer_folds)
+        folds <- all_folds[[1]]
+      }
     }
   }
 
@@ -358,6 +366,29 @@ print.borg_cv <- function(x, ...) {
 # Fold generation functions
 # ============================================================================
 
+#' Diagnosed autocorrelation range, or NA when the diagnosis holds none
+#' (no coordinates were diagnosed, or too few complete observations).
+#' @noRd
+.diagnosed_range <- function(diagnosis) {
+  diagnosis@spatial$range_estimate %||% NA_real_
+}
+
+#' Diagnosed minimum embargo, or NA when the diagnosis holds none
+#' (no time column was diagnosed, or too few observations).
+#' @noRd
+.diagnosed_embargo <- function(diagnosis) {
+  diagnosis@temporal$embargo_minimum %||% NA_integer_
+}
+
+#' Number of blocks to cluster n observations into before the blocks are
+#' assigned to v folds: the requested count, capped so blocks keep about
+#' three observations each, and never below v so that no fold is left empty.
+#' @noRd
+.n_blocks <- function(n_requested, n, v) {
+  max(v, min(n_requested, n %/% 3))
+}
+
+
 #' Generate Random Folds (Internal)
 #' @noRd
 generate_random_folds <- function(data, v, seed = NULL) {
@@ -417,8 +448,8 @@ generate_spatial_block_folds <- function(data, v, diagnosis, coords, block_size,
 
   # Determine block size
   if (is.null(block_size)) {
-    if (!is.na(diagnosis@spatial$range_estimate)) {
-      block_size <- diagnosis@spatial$range_estimate * 1.5  # 1.5x range for safety
+    if (!is.na(.diagnosed_range(diagnosis))) {
+      block_size <- .diagnosed_range(diagnosis) * 1.5  # 1.5x range for safety
     } else {
       # Fallback: divide extent by sqrt(v)
       x_range <- diff(range(x_coord, na.rm = TRUE))
@@ -436,8 +467,7 @@ generate_spatial_block_folds <- function(data, v, diagnosis, coords, block_size,
   x_extent <- diff(range(x_coord, na.rm = TRUE))
   y_extent <- diff(range(y_coord, na.rm = TRUE))
   n_cells <- (x_extent / block_size) * (y_extent / block_size)
-  n_clusters <- max(v, round(n_cells))
-  n_clusters <- min(n_clusters, n %/% 3)
+  n_clusters <- .n_blocks(max(v, round(n_cells)), sum(stats::complete.cases(x_coord, y_coord)), v)
 
   coord_mat <- cbind(x_coord, y_coord)
   complete <- complete.cases(coord_mat)
@@ -539,17 +569,18 @@ generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose
       cid <- cluster_ids[cid_idx]
       centroid <- cluster_centroids[cid_idx, ]
 
-      # Assign to fold that maximizes distance to existing centroids
-      best_fold <- which.min(fold_sizes)  # default: smallest fold
-      if (any(vapply(fold_envs, length, integer(1)) > 0)) {
+      # Every fold first receives one cluster (smallest fold first). Once all
+      # folds hold a cluster, assign to the fold that maximizes distance to
+      # its existing centroids, penalized by fold size.
+      best_fold <- which.min(fold_sizes)
+      if (all(fold_sizes > 0)) {
         fold_scores <- vapply(seq_len(v), function(f) {
-          if (length(fold_envs[[f]]) == 0) return(Inf)
           existing <- do.call(rbind, fold_envs[[f]])
           min(sqrt(colSums((t(existing) - centroid)^2)))
         }, numeric(1))
-        # Balance size and diversity
-        size_penalty <- fold_sizes / max(max(fold_sizes), 1)
-        best_fold <- which.max(fold_scores - size_penalty * max(fold_scores))
+        size_penalty <- fold_sizes / max(fold_sizes)
+        scored <- which.max(fold_scores - size_penalty * max(fold_scores))
+        if (length(scored) == 1L) best_fold <- scored
       }
 
       fold_assignment[cid_idx] <- best_fold
@@ -944,8 +975,7 @@ generate_custom_block_folds <- function(data, v, dist_mat, verbose, seed = NULL)
   }
 
   # K-medoids via PAM-like algorithm (no cluster package dependency)
-  n_clusters <- max(v, ceiling(n / 20))
-  n_clusters <- min(n_clusters, n %/% 3)
+  n_clusters <- .n_blocks(max(v, ceiling(n / 20)), n, v)
 
   if (!is.null(seed)) set.seed(seed)
 
@@ -1012,8 +1042,8 @@ generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, ver
   n <- nrow(data)
 
   if (is.null(block_size)) {
-    if (!is.na(diagnosis@spatial$range_estimate)) {
-      block_size <- diagnosis@spatial$range_estimate
+    if (!is.na(.diagnosed_range(diagnosis))) {
+      block_size <- .diagnosed_range(diagnosis)
     } else {
       x_range <- diff(range(x, na.rm = TRUE))
       y_range <- diff(range(y, na.rm = TRUE))
@@ -1089,8 +1119,8 @@ generate_checkerboard_folds <- function(data, v, diagnosis, coords, block_size, 
 
   # Determine grid cell size
   if (is.null(block_size)) {
-    if (!is.na(diagnosis@spatial$range_estimate)) {
-      block_size <- diagnosis@spatial$range_estimate
+    if (!is.na(.diagnosed_range(diagnosis))) {
+      block_size <- .diagnosed_range(diagnosis)
     } else {
       x_range <- diff(range(x, na.rm = TRUE))
       y_range <- diff(range(y, na.rm = TRUE))
@@ -1201,8 +1231,7 @@ generate_environmental_block_folds <- function(data, v, diagnosis, coords, env, 
   }
 
   # K-means on PC scores
-  n_clusters <- max(v, ceiling(sum(complete) / 20))
-  n_clusters <- min(n_clusters, sum(complete) %/% 3)
+  n_clusters <- .n_blocks(max(v, ceiling(sum(complete) / 20)), sum(complete), v)
 
   if (!is.null(seed)) set.seed(seed)
   km <- stats::kmeans(pc_scores, centers = n_clusters, nstart = 10)
@@ -1253,8 +1282,8 @@ generate_temporal_block_folds <- function(data, v, diagnosis, time_col, embargo,
 
   # Determine embargo
   if (is.null(embargo)) {
-    if (!is.na(diagnosis@temporal$embargo_minimum)) {
-      embargo <- diagnosis@temporal$embargo_minimum
+    if (!is.na(.diagnosed_embargo(diagnosis))) {
+      embargo <- .diagnosed_embargo(diagnosis)
     } else {
       # Fallback: 5% of time range
       embargo <- diff(range(time_numeric, na.rm = TRUE)) * 0.05
@@ -1335,8 +1364,8 @@ generate_purged_cv_folds <- function(data, v, diagnosis, time_col, embargo, verb
 
   # Set embargo
   if (is.null(embargo)) {
-    embargo <- if (!is.na(diagnosis@temporal$embargo_minimum)) {
-      diagnosis@temporal$embargo_minimum
+    embargo <- if (!is.na(.diagnosed_embargo(diagnosis))) {
+      .diagnosed_embargo(diagnosis)
     } else {
       0
     }
@@ -1453,8 +1482,8 @@ generate_group_folds <- function(data, v, diagnosis, group_col, verbose) {
 
   max_extent <- max(diff(range(x_coord, na.rm = TRUE)),
                      diff(range(y_coord, na.rm = TRUE)))
-  buffer_dist <- if (!is.na(diagnosis@spatial$range_estimate)) {
-    min(diagnosis@spatial$range_estimate, max_extent * 0.15)
+  buffer_dist <- if (!is.na(.diagnosed_range(diagnosis))) {
+    min(.diagnosed_range(diagnosis), max_extent * 0.15)
   } else {
     max_extent * 0.05
   }
@@ -1530,8 +1559,8 @@ generate_temporal_group_folds <- function(data, v, diagnosis, time_col, group_co
   ord <- order(time_numeric)
 
   if (is.null(embargo)) {
-    embargo <- if (!is.na(diagnosis@temporal$embargo_minimum)) {
-      diagnosis@temporal$embargo_minimum
+    embargo <- if (!is.na(.diagnosed_embargo(diagnosis))) {
+      .diagnosed_embargo(diagnosis)
     } else {
       0
     }
@@ -1717,13 +1746,5 @@ convert_to_mlr3 <- function(borg_cv_obj, data) {
     stop("Package 'mlr3' required for output='mlr3'. Install with: install.packages('mlr3')")
   }
 
-  # Create custom resampling
-  train_sets <- lapply(borg_cv_obj$folds, function(f) f$train)
-  test_sets <- lapply(borg_cv_obj$folds, function(f) f$test)
-
-  mlr3::rsmp("custom")$instantiate(
-    mlr3::TaskClassif$new(id = "temp", backend = data, target = names(data)[1]),
-    train_sets = train_sets,
-    test_sets = test_sets
-  )
+  borg_to_mlr3(data = data, cv_obj = borg_cv_obj, id = "custom")
 }
