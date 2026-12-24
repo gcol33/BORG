@@ -100,7 +100,7 @@ sim <- borg_simulate(
 ```
 
 The simulated dataset contains coordinate columns `x` and `y`, five
-predictors (`x1` through `x5`), and a response column. The `signal_strength`
+predictors (`x1` through `x5`), and the response `y.1`. The `signal_strength`
 of 0.3 means the predictors explain 30% of the variance in the response under
 ideal conditions. The `autocorrelation` of 0.6 produces moderate spatial
 structure in both predictors and residuals.
@@ -124,7 +124,7 @@ CV strategy.
 diag <- borg_diagnose(
   d,
   coords = sim$coords,
-  target = "y",
+  target = "y.1",
   verbose = TRUE
 )
 ```
@@ -151,7 +151,7 @@ multiple times for stability, and reports the difference.
 ```{r compare-cv-rmse}
 comp_rmse <- borg_compare_cv(
   data = d,
-  formula = y ~ x1 + x2 + x3 + x4 + x5,
+  formula = y.1 ~ x1 + x2 + x3 + x4 + x5,
   coords = sim$coords,
   metric = "rmse",
   v = 5,
@@ -173,7 +173,7 @@ direction.
 ```{r compare-cv-rsq}
 comp_rsq <- borg_compare_cv(
   data = d,
-  formula = y ~ x1 + x2 + x3 + x4 + x5,
+  formula = y.1 ~ x1 + x2 + x3 + x4 + x5,
   coords = sim$coords,
   metric = "rsq",
   v = 5,
@@ -250,9 +250,9 @@ all five.
 
 ```{r define-models}
 models <- list(
-  simple = y ~ x1 + x2,
-  medium = y ~ x1 + x2 + x3,
-  full   = y ~ x1 + x2 + x3 + x4 + x5
+  simple = y.1 ~ x1 + x2,
+  medium = y.1 ~ x1 + x2 + x3,
+  full   = y.1 ~ x1 + x2 + x3 + x4 + x5
 )
 ```
 
@@ -264,7 +264,7 @@ of variation.
 cv_blocked <- borg_cv(
   d,
   coords = sim$coords,
-  target = "y",
+  target = "y.1",
   v = 5,
   verbose = FALSE
 )
@@ -352,12 +352,12 @@ bootstrap sample.
 We compute block bootstrap confidence intervals for the full model.
 
 ```{r bootstrap-full}
-fit_full <- lm(y ~ x1 + x2 + x3 + x4 + x5, data = d)
+fit_full <- lm(y.1 ~ x1 + x2 + x3 + x4 + x5, data = d)
 
 boot_full <- borg_bootstrap(
   model = fit_full,
   data = d,
-  target = "y",
+  target = "y.1",
   coords = sim$coords,
   metric = "rmse",
   n_boot = 200,
@@ -377,12 +377,12 @@ the uncertainty.
 We repeat for the simple model.
 
 ```{r bootstrap-simple}
-fit_simple <- lm(y ~ x1 + x2, data = d)
+fit_simple <- lm(y.1 ~ x1 + x2, data = d)
 
 boot_simple <- borg_bootstrap(
   model = fit_simple,
   data = d,
-  target = "y",
+  target = "y.1",
   coords = sim$coords,
   metric = "rmse",
   n_boot = 200,
@@ -444,7 +444,7 @@ distribution, the model has detected real structure.
 null_full <- borg_null_test(
   data = d,
   folds = cv_blocked,
-  formula = y ~ x1 + x2 + x3 + x4 + x5,
+  formula = y.1 ~ x1 + x2 + x3 + x4 + x5,
   metric = "rmse",
   n_null = 99,
   seed = 42
@@ -474,7 +474,7 @@ sufficient to detect the signal.
 null_simple <- borg_null_test(
   data = d,
   folds = cv_blocked,
-  formula = y ~ x1 + x2,
+  formula = y.1 ~ x1 + x2,
   metric = "rmse",
   n_null = 99,
   seed = 42
@@ -521,7 +521,7 @@ along with the spatial centroid of each test set.
 fold_perf <- borg_fold_performance(
   data = d,
   folds = cv_blocked,
-  formula = y ~ x1 + x2 + x3 + x4 + x5,
+  formula = y.1 ~ x1 + x2 + x3 + x4 + x5,
   coords = sim$coords,
   metric = "rmse"
 )
@@ -601,7 +601,7 @@ d2 <- sim2$data
 diag2 <- borg_diagnose(
   d2,
   coords = sim2$coords,
-  target = "y",
+  target = "y.1",
   verbose = FALSE
 )
 ```
@@ -611,7 +611,7 @@ diag2 <- borg_diagnose(
 ```{r pipeline-inflation}
 comp2 <- borg_compare_cv(
   data = d2,
-  formula = y ~ x1 + x2 + x3 + x4 + x5,
+  formula = y.1 ~ x1 + x2 + x3 + x4 + x5,
   coords = sim2$coords,
   metric = "rsq",
   v = 5,
@@ -632,7 +632,7 @@ clear justification for using blocked CV in all subsequent comparisons.
 cv2 <- borg_cv(
   d2,
   coords = sim2$coords,
-  target = "y",
+  target = "y.1",
   v = 5,
   verbose = FALSE
 )
@@ -640,10 +640,10 @@ cv2 <- borg_cv(
 
 ```{r pipeline-rank}
 models2 <- list(
-  intercept = y ~ 1,
-  simple    = y ~ x1 + x2,
-  medium    = y ~ x1 + x2 + x3,
-  full      = y ~ x1 + x2 + x3 + x4 + x5
+  intercept = y.1 ~ 1,
+  simple    = y.1 ~ x1 + x2,
+  medium    = y.1 ~ x1 + x2 + x3,
+  full      = y.1 ~ x1 + x2 + x3 + x4 + x5
 )
 
 rank2 <- borg_compare_models(
@@ -683,7 +683,7 @@ fit2 <- lm(top_formula, data = d2)
 boot2 <- borg_bootstrap(
   model = fit2,
   data = d2,
-  target = "y",
+  target = "y.1",
   coords = sim2$coords,
   metric = "rmse",
   n_boot = 200,
@@ -862,7 +862,7 @@ the comparison.
 pwr <- borg_power(
   data = d,
   coords = sim$coords,
-  target = "y",
+  target = "y.1",
   alpha = 0.05,
   power = 0.80
 )

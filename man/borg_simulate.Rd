@@ -32,7 +32,11 @@ variance explained by predictors. Default: 0.3.}
 
 \item{autocorrelation}{Numeric in \code{[0, 1]}. Strength of
 spatial or temporal autocorrelation. 0 = none, 1 = very strong.
-Default: 0.5.}
+Default: 0.5. For spatial data the range parameter of the exponential
+covariance on the unit square is \code{0.1 + 0.4 * autocorrelation}, and
+0 gives independent locations; for
+temporal data the value is the AR(1) coefficient, capped at 0.99 so
+that the series stays stationary.}
 
 \item{leak_strength}{Numeric in \code{[0, 1]}. For target leakage
 scenarios, how strongly the leaked feature correlates with the
@@ -47,8 +51,12 @@ approximately this resolution). Default: NULL (auto).}
 \value{
 A list with class \code{"borg_simulation"} containing:
 \describe{
-\item{data}{The generated data frame with predictors, response,
-and (if spatial/temporal) coordinate/time columns.}
+\item{data}{The generated data frame with predictors \code{x1},
+\code{x2}, ..., the response, and (if spatial/temporal)
+coordinate/time columns.}
+\item{target}{Name of the response column: \code{"y"}, or
+\code{"y.1"} for \code{type = "spatial"} and \code{"combined"},
+where \code{y} is a coordinate.}
 \item{true_r2}{The true R-squared if the model could perfectly
 recover the signal (upper bound for honest evaluation).}
 \item{type}{The dependency type used.}
@@ -56,7 +64,7 @@ recover the signal (upper bound for honest evaluation).}
 \item{leaked_vars}{Character vector of intentionally leaked
 variable names (for target_leak/preprocessing_leak types).}
 \item{coords}{Character vector of coordinate column names
-(if spatial).}
+(if spatial): \code{c("x", "y")}.}
 \item{time_col}{Name of time column (if temporal).}
 }
 }
@@ -94,7 +102,7 @@ sim$true_r2
 
 # Compare random vs spatial CV
 \donttest{
-cv_spatial <- borg_cv(sim$data, coords = sim$coords, target = "y")
+cv_spatial <- borg_cv(sim$data, coords = sim$coords, target = sim$target)
 }
 
 }

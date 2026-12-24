@@ -20,7 +20,11 @@
 #'   variance explained by predictors. Default: 0.3.
 #' @param autocorrelation Numeric in \code{[0, 1]}. Strength of
 #'   spatial or temporal autocorrelation. 0 = none, 1 = very strong.
-#'   Default: 0.5.
+#'   Default: 0.5. For spatial data the range parameter of the exponential
+#'   covariance on the unit square is \code{0.1 + 0.4 * autocorrelation}, and
+#'   0 gives independent locations; for
+#'   temporal data the value is the AR(1) coefficient, capped at 0.99 so
+#'   that the series stays stationary.
 #' @param leak_strength Numeric in \code{[0, 1]}. For target leakage
 #'   scenarios, how strongly the leaked feature correlates with the
 #'   response. Default: 0.9.
@@ -31,8 +35,12 @@
 #'
 #' @return A list with class \code{"borg_simulation"} containing:
 #'   \describe{
-#'     \item{data}{The generated data frame with predictors, response,
-#'       and (if spatial/temporal) coordinate/time columns.}
+#'     \item{data}{The generated data frame with predictors \code{x1},
+#'       \code{x2}, ..., the response, and (if spatial/temporal)
+#'       coordinate/time columns.}
+#'     \item{target}{Name of the response column: \code{"y"}, or
+#'       \code{"y.1"} for \code{type = "spatial"} and \code{"combined"},
+#'       where \code{y} is a coordinate.}
 #'     \item{true_r2}{The true R-squared if the model could perfectly
 #'       recover the signal (upper bound for honest evaluation).}
 #'     \item{type}{The dependency type used.}
@@ -40,7 +48,7 @@
 #'     \item{leaked_vars}{Character vector of intentionally leaked
 #'       variable names (for target_leak/preprocessing_leak types).}
 #'     \item{coords}{Character vector of coordinate column names
-#'       (if spatial).}
+#'       (if spatial): \code{c("x", "y")}.}
 #'     \item{time_col}{Name of time column (if temporal).}
 #'   }
 #'
@@ -72,7 +80,7 @@
 #'
 #' # Compare random vs spatial CV
 #' \donttest{
-#' cv_spatial <- borg_cv(sim$data, coords = sim$coords, target = "y")
+#' cv_spatial <- borg_cv(sim$data, coords = sim$coords, target = sim$target)
 #' }
 #'
 #' @seealso \code{\link{borg_cv}}, \code{\link{borg_compare_cv}}
@@ -140,14 +148,15 @@ borg_simulate <- function(n = 500L,
   coords <- coords_grid[idx, ]
   if (nrow(coords) < n) {
     extra <- n - nrow(coords)
-    coords <- rbind(coords, data.frame(x = stats::runif(extra), y = stats::runif(extra)))
+    coords <- rbind(coords, data.frame(x = stats::runif(extra),
+                                       y = stats::runif(extra)))
   }
   coords <- coords[seq_len(n), ]
 
   # Distance matrix -> exponential covariance
   d <- as.matrix(stats::dist(coords))
-  range_param <- 0.1 + rho * 0.4  # effective range scales with autocorrelation
-  Sigma <- (1 - 1e-6) * exp(-d / range_param) + diag(1e-6, n)
+  correlation <- if (rho > 0) exp(-d / (0.1 + 0.4 * rho)) else diag(n)
+  Sigma <- (1 - 1e-6) * correlation + diag(1e-6, n)
 
   # Cholesky factor for correlated fields
   L <- chol(Sigma)
@@ -168,14 +177,18 @@ borg_simulate <- function(n = 500L,
 
   true_r2 <- signal_var / (signal_var + noise_sd^2)
 
-  data <- data.frame(coords, X, y = y)
+  # y is a coordinate, so the response takes the name y.1
+  data <- data.frame(coords, X, y.1 = y)
 
   list(data = data, true_r2 = true_r2, leaked_vars = character(0),
-       coords = c("x", "y"), time_col = NULL)
+       coords = c("x", "y"), time_col = NULL, target = "y.1")
 }
 
 #' @noRd
 .sim_temporal <- function(n, p, signal, rho) {
+  # A unit-root series has no variance around its start value
+  rho <- min(rho, 0.99)
+
   # AR(1) predictors
   X <- matrix(0, nrow = n, ncol = p)
   for (j in seq_len(p)) {
@@ -206,7 +219,7 @@ borg_simulate <- function(n = 500L,
   data <- data.frame(time = time_vals, X, y = y)
 
   list(data = data, true_r2 = true_r2, leaked_vars = character(0),
-       coords = NULL, time_col = "time")
+       coords = NULL, time_col = "time", target = "y")
 }
 
 #' @noRd
@@ -229,7 +242,7 @@ borg_simulate <- function(n = 500L,
   data <- data.frame(X, leaked_feature = leaked, y = y)
 
   list(data = data, true_r2 = true_r2, leaked_vars = "leaked_feature",
-       coords = NULL, time_col = NULL)
+       coords = NULL, time_col = NULL, target = "y")
 }
 
 #' @noRd
@@ -257,7 +270,7 @@ borg_simulate <- function(n = 500L,
 
   list(data = data, true_r2 = true_r2,
        leaked_vars = paste0("x", seq_len(p)),
-       coords = NULL, time_col = NULL,
+       coords = NULL, time_col = NULL, target = "y",
        note = "All predictors were normalized on full data (preprocessing leak)")
 }
 
@@ -266,7 +279,7 @@ borg_simulate <- function(n = 500L,
   spatial <- .sim_spatial(n, p, signal, rho, grid_size)
 
   # Add a target-leaked feature
-  y <- spatial$data$y
+  y <- spatial$data[[spatial$target]]
   leaked <- leak_strength * y + (1 - leak_strength) * stats::rnorm(n) * stats::sd(y)
   spatial$data$leaked_feature <- leaked
   spatial$leaked_vars <- "leaked_feature"
@@ -291,7 +304,7 @@ borg_simulate <- function(n = 500L,
   data <- data.frame(X, y = y)
 
   list(data = data, true_r2 = true_r2, leaked_vars = character(0),
-       coords = NULL, time_col = NULL)
+       coords = NULL, time_col = NULL, target = "y")
 }
 
 
