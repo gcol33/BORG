@@ -347,8 +347,8 @@ borg_diagnose <- function(data,
     }
   }
 
-  # Get target values
-  y <- if (!is.null(target)) data[[target]] else NULL
+  # Get target values in the numeric form the autocorrelation statistics need
+  y <- if (!is.null(target)) .diagnostic_response(data[[target]]) else NULL
 
   # Initialize results
   spatial_result <- list(detected = FALSE)
@@ -411,4 +411,25 @@ borg_diagnose <- function(data,
       n_obs = as.integer(n),
       timestamp = Sys.time(),
       call = call)
+}
+
+
+#' Numeric Response for Dependency Diagnostics (Internal)
+#'
+#' Moran's I, the ACF and the ICC are computed on a numeric response.
+#' Numeric targets pass through; logical and two-class targets become a 0/1
+#' indicator of the second class; ordered factors become their level ranks.
+#' A nominal target with more than two classes has no numeric form, so NULL
+#' is returned and the diagnostics fall back to the structure of the
+#' coordinates, time stamps and groups alone.
+#' @noRd
+.diagnostic_response <- function(y) {
+  if (is.numeric(y)) return(y)
+  if (is.logical(y)) return(as.numeric(y))
+  if (is.character(y)) y <- factor(y)
+  if (!is.factor(y)) return(NULL)
+  if (is.ordered(y)) return(as.numeric(y))
+  y <- droplevels(y)
+  if (nlevels(y) == 2L) return(as.numeric(y) - 1)
+  NULL
 }
