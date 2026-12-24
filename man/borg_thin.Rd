@@ -14,8 +14,8 @@ Required for data frames; ignored for sf/SpatVector.}
 
 \item{min_dist}{Numeric. Minimum distance between retained points.
 Units match the coordinate system (degrees for lat/lon, meters for
-projected CRS). If \code{NULL}, uses 10 percent of the nearest-neighbor
-interquartile range as a default.}
+projected CRS). If \code{NULL}, uses twice the first quartile of the
+nearest-neighbor distances as a default.}
 
 \item{verbose}{Logical. Print thinning progress. Default: FALSE.}
 }
