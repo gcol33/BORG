@@ -33,3 +33,6 @@ Thumbs.db
 
 # Local run scripts
 .run*
+
+# Graphics output of non-interactive runs
+Rplots.pdf

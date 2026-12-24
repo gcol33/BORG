@@ -26,3 +26,4 @@
 ^README\.Rmd$
 ^sidecars$
 ^\.run.*$
+^tests/testthat/Rplots\.pdf$
