@@ -1,3 +1,39 @@
+# BORG (development version)
+
+## Correctness fixes
+
+* `borg_cv(strategy = "temporal_expanding")` now returns `v` folds with test
+  sets of equal size, the last one ending at the last observation. The
+  time-ordered observations are cut into `v + 2` blocks (two for the initial
+  training window, one per test set); previously the test size was taken from
+  a `v + 1` partition, so the last fold was missing or held only the
+  remainder (`n = 60, v = 5` gave 4 folds; `n = 200, v = 5` gave test sizes
+  33/33/33/33/2). A fold dropped because the embargo leaves it fewer than 10
+  training observations is now reported with a warning.
+* The classification metrics (`"tss"`, `"kappa"`, `"sensitivity"`,
+  `"specificity"`, `"accuracy"`, `"auc"`) accept any two-class coding of the
+  target: 0/1, logical, a two-level factor such as absent/present, or two
+  distinct values. Factor targets previously scored 0 (TSS -1) for every
+  metric but AUC. Predicted class labels are scored in the coding of the
+  target.
+* All metrics are computed on the observations where both the observed and
+  the predicted value are present. A missing prediction previously stopped
+  `"kappa"`, `"tss"` and `"sensitivity"` with "missing value where TRUE/FALSE
+  needed", made `"auc"` `NA`, and left `"rsq"` with a total sum of squares
+  over more observations than its residual sum of squares.
+* `borg_thin()` stops with a message naming the number of rows with missing
+  coordinates (previously "missing value where TRUE/FALSE needed"), always
+  returns the `"thinned_idx"` and `"n_removed"` attributes (they were missing
+  for fewer than three points), and applies an explicit `min_dist` to two
+  points.
+
+## New features
+
+* `borg_thin()` gains a `crs` argument for data frame input, as in
+  `borg_block_size()`: with a geographic CRS (e.g. `crs = 4326`) distances
+  are great-circle distances in metres. The documentation of `min_dist` now
+  states which unit applies in which case.
+
 # BORG 0.3.2
 
 ## Correctness fixes
