@@ -19,9 +19,11 @@
 #'   Required for group CV if diagnosis is NULL.
 #' @param target Character string specifying the response variable column name.
 #' @param env Environmental covariates for environmental blocking.
-#'   A \code{SpatRaster}, data frame, or matrix with one row per observation.
-#'   Required when \code{strategy = "environmental_block"} or
-#'   \code{"spatial_plus"}.
+#'   A \code{SpatRaster} (values are extracted at the coordinates), or a data
+#'   frame or matrix with one row per observation. Required when
+#'   \code{strategy = "environmental_block"}. Optional for
+#'   \code{"spatial_plus"}, which otherwise uses the numeric columns of
+#'   \code{data} other than the coordinate, target, time and group columns.
 #' @param dist_mat A distance matrix or \code{dist} object for custom blocking.
 #'   Must be an \code{n x n} matrix matching \code{nrow(data)}. Required when
 #'   \code{strategy = "custom_block"}.
@@ -82,7 +84,10 @@
 #' When spatial dependencies are detected, data are partitioned into spatial blocks
 #' using k-means clustering on coordinates. Block size is set to exceed the
 #' estimated autocorrelation range. This ensures train and test sets are
-#' spatially separated.
+#' spatially separated. Observations with a missing coordinate cannot be
+#' placed in a block; the spatial block, checkerboard and hexagonal strategies
+#' assign them to folds at random and warn. Blocking needs at least \code{v}
+#' distinct locations.
 #' }
 #'
 #' \subsection{Temporal Blocking}{
@@ -242,14 +247,15 @@ borg_cv <- function(data,
       "random_override" = generate_random_folds(data, v, seed = seed),
       "spatial_block" = generate_spatial_block_folds(data, v, diagnosis, coords, block_size, verbose, seed = seed),
       "environmental_block" = generate_environmental_block_folds(data, v, diagnosis, coords, env, verbose, seed = seed),
-    "checkerboard" = generate_checkerboard_folds(data, v, diagnosis, coords, block_size, verbose),
-    "hexagonal" = generate_hexagonal_folds(data, v, diagnosis, coords, block_size, verbose),
+    "checkerboard" = generate_checkerboard_folds(data, v, diagnosis, coords, block_size, verbose, seed = seed),
+    "hexagonal" = generate_hexagonal_folds(data, v, diagnosis, coords, block_size, verbose, seed = seed),
     "custom_block" = generate_custom_block_folds(data, v, dist_mat, verbose, seed = seed),
     "knndm" = generate_knndm_folds(data, v, diagnosis, coords, prediction_points, verbose, seed = seed),
     "nndm" = generate_nndm_folds(data, diagnosis, coords, prediction_points, verbose),
     "leave_location_out" = generate_leave_location_out_folds(data, v, diagnosis, coords, verbose, seed = seed),
     "llto" = generate_llto_folds(data, v, diagnosis, coords, time, groups, verbose, seed = seed),
-    "spatial_plus" = generate_spatial_plus_folds(data, v, diagnosis, coords, env, verbose),
+    "spatial_plus" = generate_spatial_plus_folds(data, v, diagnosis, coords, env, verbose,
+                                                 exclude = c(target, time, groups)),
       "temporal_block" = generate_temporal_block_folds(data, v, diagnosis, time, embargo, verbose),
       "temporal_expanding" = generate_temporal_expanding_folds(data, v, diagnosis, time, embargo, verbose),
       "temporal_sliding" = generate_temporal_sliding_folds(data, v, diagnosis, time, embargo, verbose),
@@ -409,13 +415,84 @@ generate_random_folds <- function(data, v, seed = NULL) {
 }
 
 
+#' Give a fold to the observations that could not be placed in a block.
+#' Entries of \code{obs_folds} that are NA (the observation has a missing
+#' value in \code{what}) are spread over the v folds at random, with a
+#' warning that states how many.
+#' @noRd
+.fill_unassigned_folds <- function(obs_folds, v, what = "coordinates") {
+  unassigned <- is.na(obs_folds)
+  if (any(unassigned)) {
+    warning(sprintf(
+      "%d observation(s) with missing %s were assigned to folds at random.",
+      sum(unassigned), what
+    ), call. = FALSE)
+    obs_folds[unassigned] <- sample(seq_len(v), sum(unassigned), replace = TRUE)
+  }
+  obs_folds
+}
+
+
+#' k-means blocks for a fold generator. The number of centres is capped at
+#' the number of distinct rows of \code{mat}, since k-means cannot place more
+#' centres than there are distinct points. Fewer than v distinct rows cannot
+#' fill v folds and is an error.
+#' @noRd
+.kmeans_blocks <- function(mat, n_clusters, v, what = "locations") {
+  n_distinct <- nrow(unique(mat))
+  if (n_distinct < v) {
+    stop(sprintf(
+      "Blocking into %d folds needs at least %d distinct %s; found %d. Reduce 'v'.",
+      v, v, what, n_distinct
+    ), call. = FALSE)
+  }
+  n_clusters <- min(n_clusters, n_distinct)
+  km <- stats::kmeans(mat, centers = n_clusters, nstart = 10)
+  list(cluster = as.integer(km$cluster), centers = km$centers,
+       n_clusters = n_clusters)
+}
+
+
+#' Environmental covariates as a data frame with one row per observation.
+#' A SpatRaster is sampled at the observation coordinates; a data frame or
+#' matrix must already have one row per observation. Columns without
+#' variation carry no environmental information and are dropped.
+#' @noRd
+.resolve_env <- function(env, data, coords, diagnosis, label) {
+  n <- nrow(data)
+  if (inherits(env, "SpatRaster")) {
+    if (!requireNamespace("terra", quietly = TRUE)) {
+      stop("Package 'terra' required for SpatRaster env input")
+    }
+    if (is.null(coords)) coords <- diagnosis@spatial$coords_used
+    if (is.null(coords)) {
+      stop(sprintf("%s with SpatRaster requires coordinates", label))
+    }
+    xy <- cbind(data[[coords[1]]], data[[coords[2]]])
+    env_df <- as.data.frame(terra::extract(env, xy))
+  } else if (is.data.frame(env) || is.matrix(env)) {
+    env_df <- as.data.frame(env)
+    if (nrow(env_df) != n) {
+      stop(sprintf("'env' has %d rows but data has %d rows", nrow(env_df), n))
+    }
+  } else {
+    stop(sprintf("'env' must be SpatRaster, data.frame, or matrix, got %s",
+                 class(env)[1]))
+  }
+
+  varies <- vapply(env_df, function(col) isTRUE(stats::sd(col, na.rm = TRUE) > 0),
+                   logical(1))
+  env_df[, varies, drop = FALSE]
+}
+
+
 #' Assign k-means clusters to v folds. Clusters are visited in a random order
 #' and each goes to the currently smallest fold, so fold sizes stay balanced
 #' while different seeds give different partitions even when k-means
-#' converges to the same clustering. Observations without a cluster are
-#' spread over the folds at random.
+#' converges to the same clustering. Observations without a cluster (a
+#' missing value in \code{what}) are spread over the folds at random.
 #' @noRd
-assign_clusters_to_folds <- function(clusters, v) {
+assign_clusters_to_folds <- function(clusters, v, what = "coordinates") {
   cluster_table <- table(clusters)
   cluster_ids <- as.integer(names(cluster_table))
   fold_assignment <- rep(NA_integer_, length(cluster_ids))
@@ -428,8 +505,7 @@ assign_clusters_to_folds <- function(clusters, v) {
   }
 
   obs_folds <- fold_assignment[match(clusters, cluster_ids)]
-  obs_folds[is.na(obs_folds)] <- sample(seq_len(v), sum(is.na(obs_folds)), replace = TRUE)
-  obs_folds
+  .fill_unassigned_folds(obs_folds, v, what)
 }
 
 
@@ -478,7 +554,7 @@ generate_spatial_block_folds <- function(data, v, diagnosis, coords, block_size,
   coord_mat_complete <- coord_mat[complete, , drop = FALSE]
 
   set.seed(seed)
-  km <- stats::kmeans(coord_mat_complete, centers = n_clusters, nstart = 10)
+  km <- .kmeans_blocks(coord_mat_complete, n_clusters, v, "locations")
 
   # Assign clusters back (NA for incomplete)
   clusters <- rep(NA_integer_, n)
@@ -519,7 +595,8 @@ generate_spatial_block_folds <- function(data, v, diagnosis, coords, block_size,
 #' Geoinformation}, 121, 103364.
 #' \doi{10.1016/j.jag.2023.103364}
 #' @noRd
-generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose) {
+generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose,
+                                        exclude = NULL) {
   if (is.null(coords)) coords <- diagnosis@spatial$coords_used
   if (is.null(coords)) {
     stop("Spatial+ requires coordinates. Provide 'coords' argument.")
@@ -538,19 +615,14 @@ generate_spatial_plus_folds <- function(data, v, diagnosis, coords, env, verbose
 
   # Stage 2: If env provided, ensure feature-space representativeness
   # within each block assignment
-  if (!is.null(env)) {
-    if (is.data.frame(env) || is.matrix(env)) {
-      env_mat <- as.matrix(env)
-    } else {
-      env_mat <- matrix(0, n, 0)
-    }
-  } else {
-    # Use all numeric non-coord columns as environmental variables
-    other_cols <- setdiff(names(data), coords)
-    num_cols <- other_cols[vapply(data[other_cols], is.numeric, logical(1))]
-    env_mat <- if (length(num_cols) > 0) as.matrix(data[, num_cols, drop = FALSE])
-               else matrix(0, n, 0)
+  if (is.null(env)) {
+    # Numeric columns of data that are neither coordinates nor the response,
+    # time or grouping columns
+    other_cols <- setdiff(names(data), c(coords, exclude))
+    env <- data[, other_cols[vapply(data[other_cols], is.numeric, logical(1))],
+                drop = FALSE]
   }
+  env_mat <- as.matrix(.resolve_env(env, data, coords, diagnosis, "Spatial+"))
 
   # Assign clusters to folds, balancing both size and environmental coverage
   cluster_table <- table(clusters)
@@ -1034,7 +1106,8 @@ generate_custom_block_folds <- function(data, v, dist_mat, verbose, seed = NULL)
 #' Overlays a hexagonal grid on the study area. Better spatial coverage
 #' than rectangular grids due to uniform nearest-neighbor distances.
 #' @noRd
-generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, verbose) {
+generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, verbose,
+                                     seed = NULL) {
   if (is.null(coords)) coords <- diagnosis@spatial$coords_used
   if (is.null(coords)) {
     stop("Hexagonal blocking requires coordinates. Provide 'coords' argument.")
@@ -1069,9 +1142,11 @@ generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, ver
   col_offset <- ifelse(row_idx %% 2 == 1, hex_w / 2, 0)
   col_idx <- floor((x - x_min - col_offset) / hex_w)
 
-  # Assign hex cells to folds
-  cell_id <- paste(row_idx, col_idx, sep = "_")
-  unique_cells <- unique(cell_id)
+  # Assign hex cells to folds; an observation with a missing coordinate lies
+  # in no cell
+  complete <- stats::complete.cases(x, y)
+  cell_id <- ifelse(complete, paste(row_idx, col_idx, sep = "_"), NA_character_)
+  unique_cells <- unique(cell_id[complete])
 
   # Distribute cells across folds (round-robin by spatial position)
   cell_df <- data.frame(
@@ -1084,8 +1159,8 @@ generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, ver
   cell_df$fold <- rep(seq_len(v), length.out = nrow(cell_df))
 
   fold_map <- setNames(cell_df$fold, cell_df$cell)
-  obs_fold <- fold_map[cell_id]
-  obs_fold[is.na(obs_fold)] <- sample(seq_len(v), sum(is.na(obs_fold)), replace = TRUE)
+  if (!is.null(seed)) set.seed(seed)
+  obs_fold <- .fill_unassigned_folds(unname(fold_map[cell_id]), v)
 
   folds <- lapply(seq_len(v), function(i) {
     test_idx <- which(obs_fold == i)
@@ -1110,7 +1185,8 @@ generate_hexagonal_folds <- function(data, v, diagnosis, coords, block_size, ver
 #' cells to folds in a checkerboard pattern. Standard SDM approach
 #' (Muscarella et al. 2014, ENMeval).
 #' @noRd
-generate_checkerboard_folds <- function(data, v, diagnosis, coords, block_size, verbose) {
+generate_checkerboard_folds <- function(data, v, diagnosis, coords, block_size, verbose,
+                                        seed = NULL) {
   if (is.null(coords)) coords <- diagnosis@spatial$coords_used
   if (is.null(coords)) {
     stop("Checkerboard blocking requires coordinates. Provide 'coords' argument.")
@@ -1141,8 +1217,10 @@ generate_checkerboard_folds <- function(data, v, diagnosis, coords, block_size, 
   cell_x <- floor((x - x_min) / block_size)
   cell_y <- floor((y - y_min) / block_size)
 
-  # Checkerboard pattern: (cell_x + cell_y) mod v gives fold assignment
-  cell_fold <- ((cell_x + cell_y) %% v) + 1L
+  # Checkerboard pattern: (cell_x + cell_y) mod v gives fold assignment.
+  # An observation with a missing coordinate lies in no cell.
+  if (!is.null(seed)) set.seed(seed)
+  cell_fold <- .fill_unassigned_folds(((cell_x + cell_y) %% v) + 1L, v)
 
   folds <- lapply(seq_len(v), function(i) {
     test_idx <- which(cell_fold == i)
@@ -1182,33 +1260,7 @@ generate_environmental_block_folds <- function(data, v, diagnosis, coords, env, 
 
   n <- nrow(data)
 
-  # Extract environmental matrix
-  if (inherits(env, "SpatRaster")) {
-    if (!requireNamespace("terra", quietly = TRUE)) {
-      stop("Package 'terra' required for SpatRaster env input")
-    }
-    # Need coordinates to extract raster values
-    if (is.null(coords) && !is.null(diagnosis@spatial$coords_used)) {
-      coords <- diagnosis@spatial$coords_used
-    }
-    if (is.null(coords)) {
-      stop("Environmental blocking with SpatRaster requires coordinates")
-    }
-    xy <- cbind(data[[coords[1]]], data[[coords[2]]])
-    env_mat <- terra::extract(env, xy, ID = FALSE)
-  } else if (is.data.frame(env) || is.matrix(env)) {
-    env_mat <- as.data.frame(env)
-    if (nrow(env_mat) != n) {
-      stop(sprintf("'env' has %d rows but data has %d rows", nrow(env_mat), n))
-    }
-  } else {
-    stop(sprintf("'env' must be SpatRaster, data.frame, or matrix, got %s",
-                 class(env)[1]))
-  }
-
-  # Remove columns with zero variance
-  env_mat <- env_mat[, vapply(env_mat, function(x) stats::sd(x, na.rm = TRUE) > 0,
-                               logical(1)), drop = FALSE]
+  env_mat <- .resolve_env(env, data, coords, diagnosis, "Environmental blocking")
   if (ncol(env_mat) == 0) {
     stop("No environmental variables with non-zero variance")
   }
@@ -1238,13 +1290,14 @@ generate_environmental_block_folds <- function(data, v, diagnosis, coords, env, 
   n_clusters <- .n_blocks(max(v, ceiling(sum(complete) / 20)), sum(complete), v)
 
   if (!is.null(seed)) set.seed(seed)
-  km <- stats::kmeans(pc_scores, centers = n_clusters, nstart = 10)
+  km <- .kmeans_blocks(pc_scores, n_clusters, v, "environmental conditions")
+  n_clusters <- km$n_clusters
 
   # Assign clusters back
   clusters <- rep(NA_integer_, n)
   clusters[complete] <- km$cluster
 
-  obs_folds <- assign_clusters_to_folds(clusters, v)
+  obs_folds <- assign_clusters_to_folds(clusters, v, "environmental values")
 
   folds <- lapply(seq_len(v), function(i) {
     test_idx <- which(obs_folds == i)

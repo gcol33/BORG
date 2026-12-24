@@ -46,9 +46,11 @@ Required for group CV if diagnosis is NULL.}
 \item{target}{Character string specifying the response variable column name.}
 
 \item{env}{Environmental covariates for environmental blocking.
-A \code{SpatRaster}, data frame, or matrix with one row per observation.
-Required when \code{strategy = "environmental_block"} or
-\code{"spatial_plus"}.}
+A \code{SpatRaster} (values are extracted at the coordinates), or a data
+frame or matrix with one row per observation. Required when
+\code{strategy = "environmental_block"}. Optional for
+\code{"spatial_plus"}, which otherwise uses the numeric columns of
+\code{data} other than the coordinate, target, time and group columns.}
 
 \item{dist_mat}{A distance matrix or \code{dist} object for custom blocking.
 Must be an \code{n x n} matrix matching \code{nrow(data)}. Required when
@@ -126,7 +128,10 @@ and provide justification (this is logged).
 When spatial dependencies are detected, data are partitioned into spatial blocks
 using k-means clustering on coordinates. Block size is set to exceed the
 estimated autocorrelation range. This ensures train and test sets are
-spatially separated.
+spatially separated. Observations with a missing coordinate cannot be
+placed in a block; the spatial block, checkerboard and hexagonal strategies
+assign them to folds at random and warn. Blocking needs at least \code{v}
+distinct locations.
 }
 
 \subsection{Temporal Blocking}{
