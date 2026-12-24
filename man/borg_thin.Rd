@@ -4,7 +4,7 @@
 \alias{borg_thin}
 \title{Spatially Thin Occurrence Data}
 \usage{
-borg_thin(data, coords = NULL, min_dist = NULL, verbose = FALSE)
+borg_thin(data, coords = NULL, min_dist = NULL, verbose = FALSE, crs = NULL)
 }
 \arguments{
 \item{data}{A data frame, \code{sf} object, or \code{terra::SpatVector}.}
@@ -12,12 +12,18 @@ borg_thin(data, coords = NULL, min_dist = NULL, verbose = FALSE)
 \item{coords}{Character vector of length 2. Coordinate column names.
 Required for data frames; ignored for sf/SpatVector.}
 
-\item{min_dist}{Numeric. Minimum distance between retained points.
-Units match the coordinate system (degrees for lat/lon, meters for
-projected CRS). If \code{NULL}, uses twice the first quartile of the
-nearest-neighbor distances as a default.}
+\item{min_dist}{Numeric. Minimum distance between retained points, in the
+units of the distances (see Details): metres when the coordinate
+reference system is geographic (lon/lat), coordinate units otherwise.
+If \code{NULL}, uses twice the first quartile of the nearest-neighbor
+distances as a default.}
 
 \item{verbose}{Logical. Print thinning progress. Default: FALSE.}
+
+\item{crs}{Optional coordinate reference system of the \code{coords}
+columns of a data frame (an \code{sf} CRS, EPSG code, or PROJ string),
+e.g. \code{4326} for lon/lat in degrees. Ignored for sf/SpatVector
+inputs, which carry their own.}
 }
 \value{
 The input data filtered to retained rows. Has attribute
@@ -35,12 +41,23 @@ Spatial thinning is standard practice in species distribution modelling
 to reduce sampling bias. Clustered occurrences inflate apparent model
 performance and bias spatial CV fold sizes.
 
-For geographic coordinates (lat/lon), distances are computed using the
-Haversine formula (meters). For projected coordinates, Euclidean distance
-is used.
+Distances depend on the coordinate reference system, which is read from
+an sf/SpatVector input and given by \code{crs} for a data frame:
+\itemize{
+\item Geographic (lon/lat): great-circle distances from the Haversine
+formula, in metres. \code{coords} is then \code{c(lon, lat)}.
+\item Projected, or none: Euclidean distances in coordinate units. A
+data frame of lon/lat columns without \code{crs} is therefore thinned
+in degrees.
+}
+
+Coordinates must be complete; rows with a missing coordinate are an
+error. The default \code{min_dist} is estimated from the nearest-neighbor
+distances and needs at least three points; fewer are returned unthinned
+unless \code{min_dist} is given.
 }
 \examples{
-# Thin clustered points to 5-unit minimum spacing
+# Thin clustered points to 1-unit minimum spacing
 set.seed(42)
 d <- data.frame(
   x = c(rnorm(50, 0, 1), rnorm(50, 10, 1)),

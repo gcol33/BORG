@@ -12,11 +12,16 @@
 #' @param data A data frame, \code{sf} object, or \code{terra::SpatVector}.
 #' @param coords Character vector of length 2. Coordinate column names.
 #'   Required for data frames; ignored for sf/SpatVector.
-#' @param min_dist Numeric. Minimum distance between retained points.
-#'   Units match the coordinate system (degrees for lat/lon, meters for
-#'   projected CRS). If \code{NULL}, uses twice the first quartile of the
-#'   nearest-neighbor distances as a default.
+#' @param min_dist Numeric. Minimum distance between retained points, in the
+#'   units of the distances (see Details): metres when the coordinate
+#'   reference system is geographic (lon/lat), coordinate units otherwise.
+#'   If \code{NULL}, uses twice the first quartile of the nearest-neighbor
+#'   distances as a default.
 #' @param verbose Logical. Print thinning progress. Default: FALSE.
+#' @param crs Optional coordinate reference system of the \code{coords}
+#'   columns of a data frame (an \code{sf} CRS, EPSG code, or PROJ string),
+#'   e.g. \code{4326} for lon/lat in degrees. Ignored for sf/SpatVector
+#'   inputs, which carry their own.
 #'
 #' @return The input data filtered to retained rows. Has attribute
 #'   \code{"thinned_idx"} with the original row indices of kept observations,
@@ -27,12 +32,23 @@
 #' to reduce sampling bias. Clustered occurrences inflate apparent model
 #' performance and bias spatial CV fold sizes.
 #'
-#' For geographic coordinates (lat/lon), distances are computed using the
-#' Haversine formula (meters). For projected coordinates, Euclidean distance
-#' is used.
+#' Distances depend on the coordinate reference system, which is read from
+#' an sf/SpatVector input and given by \code{crs} for a data frame:
+#' \itemize{
+#'   \item Geographic (lon/lat): great-circle distances from the Haversine
+#'     formula, in metres. \code{coords} is then \code{c(lon, lat)}.
+#'   \item Projected, or none: Euclidean distances in coordinate units. A
+#'     data frame of lon/lat columns without \code{crs} is therefore thinned
+#'     in degrees.
+#' }
+#'
+#' Coordinates must be complete; rows with a missing coordinate are an
+#' error. The default \code{min_dist} is estimated from the nearest-neighbor
+#' distances and needs at least three points; fewer are returned unthinned
+#' unless \code{min_dist} is given.
 #'
 #' @examples
-#' # Thin clustered points to 5-unit minimum spacing
+#' # Thin clustered points to 1-unit minimum spacing
 #' set.seed(42)
 #' d <- data.frame(
 #'   x = c(rnorm(50, 0, 1), rnorm(50, 10, 1)),
@@ -43,26 +59,13 @@
 #' nrow(d_thin)  # fewer rows
 #'
 #' @export
-borg_thin <- function(data, coords = NULL, min_dist = NULL, verbose = FALSE) {
+borg_thin <- function(data, coords = NULL, min_dist = NULL, verbose = FALSE,
+                      crs = NULL) {
 
-  # Extract coordinates
-  crs <- NULL
-  if (inherits(data, "SpatVector")) {
-    if (!requireNamespace("terra", quietly = TRUE)) {
-      stop("Package 'terra' required for SpatVector inputs")
-    }
-    coord_info <- extract_coords(data)
-    crs <- coord_info$crs
-  } else if (inherits(data, "sf")) {
-    if (!requireNamespace("sf", quietly = TRUE)) {
-      stop("Package 'sf' required for sf inputs")
-    }
+  if (inherits(data, "SpatVector") || inherits(data, "sf")) {
     coord_info <- extract_coords(data)
     crs <- coord_info$crs
   } else {
-    if (is.null(coords) || length(coords) < 2) {
-      stop("'coords' must be a character vector of length 2 for data.frame inputs")
-    }
     coord_info <- extract_coords(data, coords)
   }
 
@@ -70,51 +73,53 @@ borg_thin <- function(data, coords = NULL, min_dist = NULL, verbose = FALSE) {
   y <- coord_info$y
   n <- length(x)
 
-  if (n < 3) return(data)
-
-  # Compute distance matrix
-  use_geo <- !is.null(crs) && is_geographic_crs(crs)
-  if (use_geo) {
-    dist_mat <- haversine_distance_matrix(x, y)
-  } else {
-    dist_mat <- compute_distance_matrix(x, y)
+  missing_xy <- is.na(x) | is.na(y)
+  if (any(missing_xy)) {
+    stop(sprintf(
+      "%d of %d rows have missing coordinates; remove them before thinning.",
+      sum(missing_xy), n
+    ))
+  }
+  if (!is.null(min_dist) &&
+      !(is.numeric(min_dist) && length(min_dist) == 1 && !is.na(min_dist) &&
+        min_dist >= 0)) {
+    stop("'min_dist' must be a single non-negative number or NULL")
   }
 
-  # Auto-detect min_dist if not provided
-  if (is.null(min_dist)) {
-    diag(dist_mat) <- Inf
-    nn_dists <- apply(dist_mat, 1, min)
-    min_dist <- stats::quantile(nn_dists, 0.25) * 2
-    diag(dist_mat) <- 0
-    if (verbose) message(sprintf("Auto min_dist: %.2f", min_dist))
-  }
-
-  # Iterative nearest-neighbor thinning
   keep <- rep(TRUE, n)
-  diag(dist_mat) <- Inf  # exclude self
+  enough_points <- if (is.null(min_dist)) n >= 3 else n >= 2
 
-  repeat {
-    active <- which(keep)
-    if (length(active) < 2) break
+  if (enough_points) {
+    dist_mat <- compute_distance_matrix_geo(x, y, crs = crs)
+    diag(dist_mat) <- Inf  # exclude self
 
-    # Find nearest-neighbor distances among active points
-    sub_mat <- dist_mat[active, active, drop = FALSE]
-    nn_dists <- apply(sub_mat, 1, min)
+    if (is.null(min_dist)) {
+      nn_dists <- apply(dist_mat, 1, min)
+      min_dist <- unname(stats::quantile(nn_dists, 0.25)) * 2
+      if (verbose) message(sprintf("Auto min_dist: %.2f", min_dist))
+    }
 
-    # Check if all above threshold
-    min_nn <- min(nn_dists)
-    if (min_nn >= min_dist) break
+    # Iterative nearest-neighbor thinning
+    repeat {
+      active <- which(keep)
+      if (length(active) < 2) break
 
-    # Remove the point with the smallest NN distance
-    # Tie-break: remove the one whose second-NN is also smallest
-    worst <- which.min(nn_dists)
-    keep[active[worst]] <- FALSE
+      # Nearest-neighbor distances among the points still kept
+      sub_mat <- dist_mat[active, active, drop = FALSE]
+      nn_dists <- apply(sub_mat, 1, min)
+
+      if (min(nn_dists) >= min_dist) break
+
+      # Remove the point with the smallest nearest-neighbor distance; of the
+      # two points of the closest pair, the one earlier in the data.
+      keep[active[which.min(nn_dists)]] <- FALSE
+    }
   }
 
   n_removed <- sum(!keep)
   kept_idx <- which(keep)
 
-  if (verbose) {
+  if (verbose && enough_points) {
     message(sprintf("Thinned: %d -> %d points (%d removed, min_dist = %.2f)",
                      n, length(kept_idx), n_removed, min_dist))
   }
