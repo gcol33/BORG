@@ -26,6 +26,29 @@
   returns the `"thinned_idx"` and `"n_removed"` attributes (they were missing
   for fewer than three points), and applies an explicit `min_dist` to two
   points.
+* `borg_cv()` with `strategy = "checkerboard"` or `"hexagonal"` keeps
+  observations that have a missing coordinate. They were left out of every
+  train and test set (checkerboard) or grouped into one pseudo-cell after an
+  "NAs introduced by coercion" warning (hexagonal). They are now assigned to
+  folds at random, as `"spatial_block"` already did, and all three strategies
+  report how many observations this concerns in a warning.
+* `borg_cv()` with `strategy = "spatial_block"` or `"environmental_block"` no
+  longer fails with "more cluster centres than distinct data points" when the
+  data hold fewer distinct locations (or environmental conditions) than the
+  block count: the number of blocks is capped at the number of distinct
+  points. Fewer distinct points than `v` is reported as an error that names
+  both numbers.
+* `borg_cv(strategy = "spatial_plus")` uses a `SpatRaster` passed as `env`
+  (values are extracted at the coordinates); it was ignored. Without `env`,
+  the target, time and group columns are no longer counted among the
+  environmental variables. An `env` table with the wrong number of rows is an
+  error. `strategy = "environmental_block"` with a `SpatRaster` failed with
+  "unused argument (ID = FALSE)" and now works.
+* `borg_di()` computes the leave-one-out training DI against every other
+  training row. Exact duplicates were treated as the point itself and
+  skipped, so a duplicated training point received the distance to the next
+  distinct point instead of 0, which also raised the default AOA threshold of
+  `borg_aoa()` for training data with duplicated rows.
 
 ## New features
 
