@@ -12,7 +12,8 @@ borg_di(train, new = NULL, train_idx = NULL, predictors = NULL, weights = NULL)
 
 \item{new}{Data frame of new/prediction locations with the same
 predictor columns. If \code{NULL}, computes DI for training data
-(leave-one-out).}
+(leave-one-out: each training point against all other training rows, so
+a point with an exact duplicate in the training data has DI 0).}
 
 \item{train_idx}{Integer vector. If provided, \code{train} is the full
 dataset and \code{train_idx} selects training rows.}

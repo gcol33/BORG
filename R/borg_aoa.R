@@ -55,6 +55,21 @@
   )
 }
 
+# Distance from each row of `query` to its nearest training point in the DI
+# feature space. With `loo = TRUE`, `query` is the training set itself and
+# row i is compared with every training row except row i, so a point that
+# has an exact duplicate in the training set gets distance 0.
+#' @noRd
+.nearest_train_dist <- function(query, train_scaled, loo = FALSE) {
+  train_t <- t(train_scaled)
+  vapply(seq_len(nrow(query)), function(i) {
+    dists <- sqrt(colSums((train_t - query[i, ])^2))
+    if (loo) dists[i] <- NA_real_
+    dists <- dists[!is.na(dists)]
+    if (length(dists) == 0) Inf else min(dists)
+  }, numeric(1))
+}
+
 #' Dissimilarity Index
 #'
 #' Computes the dissimilarity index of Meyer & Pebesma (2021): the weighted
@@ -67,7 +82,8 @@
 #'   \code{train_idx}).
 #' @param new Data frame of new/prediction locations with the same
 #'   predictor columns. If \code{NULL}, computes DI for training data
-#'   (leave-one-out).
+#'   (leave-one-out: each training point against all other training rows, so
+#'   a point with an exact duplicate in the training data has DI 0).
 #' @param train_idx Integer vector. If provided, \code{train} is the full
 #'   dataset and \code{train_idx} selects training rows.
 #' @param predictors Character vector. Predictor column names. If \code{NULL},
@@ -126,28 +142,14 @@ borg_di <- function(train, new = NULL, train_idx = NULL,
   new_scaled <- space$new_scaled
   d_bar <- space$d_bar
 
-  # Compute DI for new data or LOO for training
-  if (!is.null(new)) {
-    # Nearest training point distance for each new point
-    di_values <- apply(new_scaled, 1, function(row) {
-      dists <- sqrt(colSums((t(train_scaled) - row)^2))
-      min(dists, na.rm = TRUE)
-    }) / d_bar
-  } else {
-    # LOO: distance to nearest other training point
-    di_values <- apply(train_scaled, 1, function(row) {
-      dists <- sqrt(colSums((t(train_scaled) - row)^2))
-      dists[dists == 0] <- Inf  # exclude self
-      min(dists, na.rm = TRUE)
-    }) / d_bar
-  }
+  # Training DI: each training point against all the others (leave-one-out)
+  train_di <- .nearest_train_dist(train_scaled, train_scaled, loo = TRUE) / d_bar
 
-  # Training DI distribution (LOO), normalized the same way
-  train_di <- apply(train_scaled, 1, function(row) {
-    dists <- sqrt(colSums((t(train_scaled) - row)^2))
-    dists[dists == 0] <- Inf
-    min(dists, na.rm = TRUE)
-  }) / d_bar
+  di_values <- if (is.null(new)) {
+    train_di
+  } else {
+    .nearest_train_dist(new_scaled, train_scaled) / d_bar
+  }
 
   threshold <- .aoa_threshold(train_di)
 
