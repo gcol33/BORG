@@ -16,6 +16,45 @@
   if (length(inliers) == 0) max(di) else max(inliers)
 }
 
+# Feature space in which the dissimilarity index is measured: predictors
+# standardized with the training means and standard deviations, multiplied by
+# the square root of the normalized importance weights, plus the mean pairwise
+# training distance d_bar that Meyer & Pebesma (2021) divide by so the DI is
+# dimensionless and comparable across datasets.
+#' @noRd
+.di_feature_space <- function(train_data, new, predictors, weights) {
+  train_mat <- as.matrix(train_data[, predictors, drop = FALSE])
+  train_means <- colMeans(train_mat, na.rm = TRUE)
+  train_sds <- apply(train_mat, 2, stats::sd, na.rm = TRUE)
+  train_sds[train_sds == 0] <- 1  # avoid division by zero
+
+  if (is.null(weights)) {
+    w <- rep(1, length(predictors))
+  } else {
+    if (length(weights) != length(predictors)) {
+      stop(sprintf("weights length (%d) must match predictors (%d)",
+                   length(weights), length(predictors)))
+    }
+    w <- weights / sum(weights) * length(weights)
+  }
+
+  to_space <- function(mat) {
+    scaled <- scale(mat, center = train_means, scale = train_sds)
+    sweep(scaled, 2, sqrt(w), "*")
+  }
+
+  train_scaled <- to_space(train_mat)
+  d_bar <- mean(stats::dist(train_scaled), na.rm = TRUE)
+  if (!is.finite(d_bar) || d_bar == 0) d_bar <- 1
+
+  list(
+    train_scaled = train_scaled,
+    new_scaled = if (is.null(new)) NULL
+                 else to_space(as.matrix(new[, predictors, drop = FALSE])),
+    d_bar = d_bar
+  )
+}
+
 #' Dissimilarity Index
 #'
 #' Computes the dissimilarity index of Meyer & Pebesma (2021): the weighted
@@ -82,41 +121,13 @@ borg_di <- function(train, new = NULL, train_idx = NULL,
     stop("No numeric predictor columns found")
   }
 
-  # Scale training data
-  train_mat <- as.matrix(train_data[, predictors, drop = FALSE])
-  train_means <- colMeans(train_mat, na.rm = TRUE)
-  train_sds <- apply(train_mat, 2, stats::sd, na.rm = TRUE)
-  train_sds[train_sds == 0] <- 1  # avoid division by zero
-
-  train_scaled <- scale(train_mat, center = train_means, scale = train_sds)
-
-  # Apply importance weights
-  if (!is.null(weights)) {
-    if (length(weights) != length(predictors)) {
-      stop(sprintf("weights length (%d) must match predictors (%d)",
-                   length(weights), length(predictors)))
-    }
-    w <- weights / sum(weights) * length(weights)  # normalize
-    train_scaled <- sweep(train_scaled, 2, sqrt(w), "*")
-  } else {
-    w <- rep(1, length(predictors))
-  }
-
-  # Mean of all pairwise distances among training points (in the weighted,
-  # scaled feature space). Meyer & Pebesma (2021) normalize the nearest-
-  # neighbour distance by this quantity so the DI is dimensionless and
-  # comparable across datasets.
-  d_bar <- mean(stats::dist(train_scaled), na.rm = TRUE)
-  if (!is.finite(d_bar) || d_bar == 0) d_bar <- 1
+  space <- .di_feature_space(train_data, new, predictors, weights)
+  train_scaled <- space$train_scaled
+  new_scaled <- space$new_scaled
+  d_bar <- space$d_bar
 
   # Compute DI for new data or LOO for training
   if (!is.null(new)) {
-    new_mat <- as.matrix(new[, predictors, drop = FALSE])
-    new_scaled <- scale(new_mat, center = train_means, scale = train_sds)
-    if (!is.null(weights)) {
-      new_scaled <- sweep(new_scaled, 2, sqrt(w), "*")
-    }
-
     # Nearest training point distance for each new point
     di_values <- apply(new_scaled, 1, function(row) {
       dists <- sqrt(colSums((t(train_scaled) - row)^2))
@@ -238,18 +249,13 @@ borg_aoa <- function(train, new, predictors = NULL, coords = NULL,
     shared <- intersect(names(train), names(new))
     predictors <- shared[vapply(train[shared], is.numeric, logical(1))]
   }
-  train_mat <- as.matrix(train[, predictors, drop = FALSE])
-  train_means <- colMeans(train_mat, na.rm = TRUE)
-  train_sds <- apply(train_mat, 2, stats::sd, na.rm = TRUE)
-  train_sds[train_sds == 0] <- 1
-  train_scaled <- scale(train_mat, center = train_means, scale = train_sds)
+  # Distances are measured as for the DI (same scaling, weights and
+  # normalization), so that they are comparable with the DI threshold.
+  space <- .di_feature_space(train, new, predictors, weights)
 
-  new_mat <- as.matrix(new[, predictors, drop = FALSE])
-  new_scaled <- scale(new_mat, center = train_means, scale = train_sds)
-
-  lpd <- apply(new_scaled, 1, function(row) {
-    dists <- sqrt(colSums((t(train_scaled) - row)^2))
-    sum(dists <= threshold)
+  lpd <- apply(space$new_scaled, 1, function(row) {
+    dists <- sqrt(colSums((t(space$train_scaled) - row)^2)) / space$d_bar
+    sum(dists <= threshold, na.rm = TRUE)
   })
 
   # Build result
