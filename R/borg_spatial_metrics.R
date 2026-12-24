@@ -54,11 +54,11 @@ borg_fold_similarity <- function(data, folds, predictors = NULL) {
       )
     }, numeric(length(fold$test)))
 
-    if (is.matrix(mess_vals)) {
-      min_mess <- apply(mess_vals, 1, min)  # per-observation minimum
-    } else {
-      min_mess <- mess_vals
-    }
+    # One row per test observation, one column per predictor (vapply drops
+    # the row dimension for a single test observation).
+    mess_mat <- matrix(mess_vals, nrow = length(fold$test),
+                       ncol = length(predictors))
+    min_mess <- apply(mess_mat, 1, min)  # per-observation minimum
 
     data.frame(
       fold = i,
