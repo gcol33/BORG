@@ -213,7 +213,13 @@ as.data.frame.BorgDiagnosis <- function(x, row.names = NULL, optional = FALSE, .
 #' @param groups Character string specifying the grouping column name
 #'   (e.g., "site_id", "patient_id"). If NULL, clustered structure is not tested.
 #' @param target Character string specifying the response variable column name.
-#'   Used for more accurate autocorrelation diagnostics on residuals. Optional.
+#'   Optional; the first numeric column that is neither coordinate nor time is
+#'   used when it is not given. The statistics need numeric values: logical and
+#'   two-class (character or factor) targets are used as 0/1, ordered factors
+#'   as level ranks. A nominal target with more than two classes and any other
+#'   class (e.g. \code{Date}) has no numeric form; the diagnosis then rests on
+#'   the arrangement of the coordinates and time stamps and, for \code{groups},
+#'   on the numeric columns of \code{data}.
 #' @param alpha Numeric. Significance level for autocorrelation tests.
 #'   Default: 0.05.
 #' @param verbose Logical. If TRUE, print diagnostic progress. Default: FALSE.

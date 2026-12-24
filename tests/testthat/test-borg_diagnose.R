@@ -318,3 +318,18 @@ test_that("print.borg_cv works", {
   expect_output(print(cv), "Strategy:")
   expect_output(print(cv), "Folds:")
 })
+
+
+test_that("targets without a numeric form fall back to the data structure", {
+  set.seed(1)
+  d <- data.frame(lon = runif(60), lat = runif(60))
+  d$class <- factor(sample(letters[1:3], 60, TRUE))
+  d$day <- as.Date("2020-01-01") + 1:60
+  d$present <- factor(sample(c("no", "yes"), 60, TRUE))
+  moran <- function(target) {
+    borg_diagnose(d, coords = c("lon", "lat"), target = target)@spatial$morans_i
+  }
+  expect_true(is.na(moran("class")))
+  expect_true(is.na(moran("day")))
+  expect_false(is.na(moran("present")))
+})
