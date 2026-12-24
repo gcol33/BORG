@@ -72,7 +72,11 @@ to reduce autocorrelation leakage. Default: NULL (no buffer).}
 
 \item{strategy}{Character. Override the auto-detected CV strategy. Use
 \code{"temporal_expanding"} for expanding window (forward-chaining) or
-\code{"temporal_sliding"} for fixed-size sliding window.
+\code{"temporal_sliding"} for fixed-size sliding window. The expanding
+window cuts the time-ordered observations into \code{v + 2} blocks: the
+first two form the initial training window and each later block is the
+test set of one fold. A fold whose training set falls below 10
+observations after the embargo is dropped, with a warning.
 Default: NULL (auto-detect from diagnosis).}
 
 \item{repeats}{Integer. Number of times to repeat CV fold generation with

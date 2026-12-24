@@ -39,7 +39,11 @@
 #'   to reduce autocorrelation leakage. Default: NULL (no buffer).
 #' @param strategy Character. Override the auto-detected CV strategy. Use
 #'   \code{"temporal_expanding"} for expanding window (forward-chaining) or
-#'   \code{"temporal_sliding"} for fixed-size sliding window.
+#'   \code{"temporal_sliding"} for fixed-size sliding window. The expanding
+#'   window cuts the time-ordered observations into \code{v + 2} blocks: the
+#'   first two form the initial training window and each later block is the
+#'   test set of one fold. A fold whose training set falls below 10
+#'   observations after the embargo is dropped, with a warning.
 #'   Default: NULL (auto-detect from diagnosis).
 #' @param repeats Integer. Number of times to repeat CV fold generation with
 #'   different random seeds. Default: 1 (no repetition).
@@ -1586,17 +1590,42 @@ generate_temporal_group_folds <- function(data, v, diagnosis, time_col, group_co
   }
 }
 
+#' Warn when a temporal generator returns fewer folds than requested
+#' @noRd
+.warn_fold_shortfall <- function(folds, v, method_label, min_train = 10L) {
+  if (length(folds) < v) {
+    warning(sprintf(
+      paste0("%s produced %d of the %d requested folds: the others had ",
+             "fewer than %d training observations after the embargo. ",
+             "Consider fewer folds or a smaller embargo."),
+      method_label, length(folds), v, min_train
+    ), call. = FALSE)
+  }
+  invisible(folds)
+}
+
 #' Generate Temporal Expanding Window Folds (Internal)
 #'
 #' Forward-chaining: training window grows, test window slides forward.
+#' The time-ordered observations are cut into \code{v + 2} blocks: the first
+#' two (plus the remainder of the division) form the initial training window,
+#' and each of the remaining \code{v} blocks is the test set of one fold, so
+#' the test sets have equal size and the last one ends at the last
+#' observation.
 #' @noRd
 generate_temporal_expanding_folds <- function(data, v, diagnosis, time_col, embargo, verbose) {
   setup <- .resolve_temporal_setup(data, diagnosis, time_col, embargo, "Expanding window")
   n <- setup$n; ord <- setup$ord
   time_numeric <- setup$time_numeric; embargo <- setup$embargo
 
-  test_size <- floor(n / (v + 1))
-  initial_train_size <- max(test_size * 2, floor(n / (v + 1)))
+  test_size <- floor(n / (v + 2))
+  if (test_size < 1) {
+    stop(sprintf(
+      "Expanding window CV with v = %d needs at least %d observations, got %d.",
+      v, v + 2L, n
+    ))
+  }
+  initial_train_size <- n - v * test_size
 
   if (verbose) {
     message(sprintf("Expanding window: initial train = %d, test size = %d, embargo = %s",
@@ -1606,19 +1635,14 @@ generate_temporal_expanding_folds <- function(data, v, diagnosis, time_col, emba
   folds <- list()
   for (i in seq_len(v)) {
     train_end <- initial_train_size + (i - 1) * test_size
-    test_start <- train_end + 1
-    test_end <- min(test_start + test_size - 1, n)
+    test_idx <- ord[(train_end + 1):(train_end + test_size)]
 
-    if (test_start > n || train_end > n) break
-
-    fold <- .apply_embargo_filter(ord[1:train_end], ord[test_start:test_end],
+    fold <- .apply_embargo_filter(ord[1:train_end], test_idx,
                                   time_numeric, embargo)
     if (!is.null(fold)) folds <- c(folds, list(fold))
   }
 
-  if (length(folds) < 2) {
-    warning("Expanding window produced < 2 valid folds. Consider fewer folds or smaller embargo.")
-  }
+  .warn_fold_shortfall(folds, v, "Expanding window")
 
   folds
 }
