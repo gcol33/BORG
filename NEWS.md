@@ -53,6 +53,70 @@
   distinct point instead of 0, which also raised the default AOA threshold of
   `borg_aoa()` for training data with duplicated rows.
 
+* `borg_diagnose()` accepts factor, character, logical and date targets, which
+  stopped with an error. The `target` documentation states how each class is
+  used.
+* `borg_cv()` no longer returns empty folds from the block strategies, applies
+  `buffer` in every repeat, and works when a diagnosis was skipped for too few
+  complete observations. Its mlr3 output is fixed.
+* `borg_fold_similarity()` computes the MESS minimum per observation, so
+  single-row test folds are scored correctly.
+* `borg_aoa()` counts the local point density in the weighted feature space of
+  the dissimilarity index.
+* `borg_simulate(type = "combined")` leaks the response. The leaked feature was
+  a copy of the coordinate `y`, because the response is stored as `y.1`. The
+  new element `target` names the response column. `autocorrelation = 0` gives
+  independent locations, as documented, and `autocorrelation = 1` a usable
+  time series.
+* `borg_inspect()` reports fewer false leaks. Recipe steps are compared with
+  the training rows as they reach the step, not with the raw data, so a
+  recipe with e.g. `step_log()` or `step_normalize()` before `step_pca()` and
+  prepped on the training rows is clean. Rows dropped for missing values and
+  renumbered row names (tibbles) no longer count as a model leak. A model
+  fitted on fewer rows than the training set is a soft risk. Duplicate rows
+  must agree in all columns, not only the numeric ones. A feature with no
+  observed training values no longer stops the inspection.
+* `borg_assimilate()` refits prepped recipes, caret PCA and imputation,
+  `scale()` output, and every object of a `preprocess` list. A refitted
+  `prcomp()` keeps its columns, scaling and number of components; before, it
+  used all numeric columns (the target included) and always scaled. The
+  documented `fix` categories work, alone or combined.
+* `cv_leakage_report()` reports all folds of repeated CV and the size of the
+  assessment sets, reads `borg_cv` objects, and no longer prints "No CV
+  leakage detected" when the object held no fold indices.
+* `audit_importance()` no longer flags importance from the training rows when
+  training and test set are equally large, and detects nearly uniform values
+  by their coefficient of variation (a single dominant feature among several
+  hundred was reported as uniform).
+* `borg_compare_cv()` reports the direction of the difference from the
+  measured means, also when random CV scores worse or the blocked R-squared is
+  negative. Printing and plotting work when the paired t-test is undefined.
+* `borg_group_vfold_cv()` uses its `data` argument; it looked for an object
+  called `data` in the calling environment. `borg_initial_split()` checks
+  `groups` without `coords`. `borg_trainControl()` also blocks `"LGOCV"`,
+  `"boot_all"` and the adaptive methods, and accepts explicit folds through
+  `index`. `borg_register_hooks()` registers caret and mlr3, as documented.
+* `borg_power()` treats `effect_size` as an odds ratio for a binary target, as
+  documented.
+* `borg_export()` writes valid JSON and YAML for missing values, special
+  characters and nested vectors, and includes the variogram.
+  `borg_certificate()` stores an MD5 hash of the data, the strategy of the
+  supplied `cv`, and `validation_passed = NA` when a dependency was found but
+  no `cv` was supplied. `borg_cache_get()` uses the same hash; a change
+  outside four sampled rows was missed before.
+* `summary()` of a `borg_result` states the number of folds in the object, and
+  `style` sets the notation of p-values.
+* `borg_to_biomod2()` marks only training rows for calibration (rows in a
+  buffer or embargo were calibrated on) and names the columns as biomod2
+  expects. `borg_to_enmeval()` warns when folds exclude points.
+* Plots: `plot(type = "groups")` paired bars with the wrong group labels;
+  `autoplot()` of a `BorgRisk` failed when two risks had the same type; hard
+  violations are shown first and always counted; `time` and `groups` may be
+  column names; spatial plots accept missing coordinates; a dependency without
+  a strength estimate is no longer shown as "No dependencies".
+* `borg_report()` encodes its plots in a fraction of the time (a 100 kB image
+  took about 30 seconds).
+
 ## New features
 
 * `borg_thin()` gains a `crs` argument for data frame input, as in
